@@ -77,4 +77,6 @@ Context7（`unisearch ctx7`）处理库和 API 文档：
 
 检索命令默认输出 Markdown，`--format json` 输出结构化结果。网页读取会标明返回正文的服务，正文截断、提取不完整等问题会记录在 `warnings` 中。
 
-`--output PATH` 将结果写入文件而不再写到标准输出。成功和有数据的失败都会写入；失败且没有可保存数据，或调用被取消时不写入，原文件保持不变，结果改为输出到标准输出。文件内容同样可能来自部分成功或失败前的资料，仍需检查退出码。发生模型或服务切换时，`meta.model_fallbacks` 或 `meta.service_fallbacks` 记录切换双方与原因。`--verbose` 输出每次尝试的服务或模型、耗时、HTTP 状态、错误码与重试等待。JSON 放在 `meta` 中，Markdown 写到标准错误。
+`--output PATH` 保存成功结果和带有数据的失败结果。保存失败、调用失败且无数据，或在文件替换前取消时，已有文件保持原样。如果文件已替换，取消结果会报告已保存的路径。
+
+发生模型或服务切换时，`meta.model_fallbacks` 或 `meta.service_fallbacks` 记录切换双方与原因。`--verbose` 输出每次尝试的服务或模型、耗时、HTTP 状态、错误码与重试等待。JSON 放在 `meta` 中，Markdown 写到标准错误。

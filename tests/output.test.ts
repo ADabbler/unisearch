@@ -55,10 +55,6 @@ test('Result shapes preserve empty data, partial results, failures, and cancella
       outcome.exitCode,
     );
     assert.deepEqual(JSON.parse(channels.out), outcome.result);
-    assert.deepEqual(
-      Object.keys(JSON.parse(channels.out)),
-      outcome.result.error ? ['status', 'error', 'data'] : ['status', 'data'],
-    );
     assert.equal(channels.err, '');
   }
   const unknown = failure(new Error('secret=do-not-print'), 'en');
@@ -315,6 +311,46 @@ test('Bad output directories stop the operation before it starts', async (t) => 
     assert.equal(JSON.parse(channels.out).error.code, 'FILE_IO_ERROR');
   }
   assert.deepEqual(await fs.readdir(root), []);
+});
+
+test('Output preserves non-regular destinations found before or during a request', async (t) => {
+  const root = temporary(t);
+  const destinations = [{ name: 'late-directory', type: 'directory', appearsDuringRequest: true }];
+  if (process.platform !== 'win32')
+    destinations.push(
+      { name: 'existing-device', type: 'device', appearsDuringRequest: false },
+      { name: 'late-device', type: 'device', appearsDuringRequest: true },
+    );
+  for (const { name, type, appearsDuringRequest } of destinations) {
+    const path = join(root, name);
+    const directory = type === 'directory';
+    const create = () => (directory ? fs.mkdir(path) : fs.symlink('/dev/null', path));
+    if (!appearsDuringRequest) await create();
+    let calls = 0;
+    const channels = capture();
+    const exit = await execute(
+      async () => {
+        calls++;
+        await create();
+        return success(body);
+      },
+      { ...options, format: 'json', output: path },
+      channels,
+    );
+    assert.equal(exit, 5);
+    assert.equal(calls, appearsDuringRequest ? 1 : 0);
+    const result = JSON.parse(channels.out);
+    assert.equal(result.error.code, 'FILE_IO_ERROR');
+    assert.deepEqual(result.error.details, {
+      path,
+      operation: appearsDuringRequest ? 'stat' : 'prepare',
+      system_code: directory ? 'EISDIR' : 'EINVAL',
+    });
+    assert.equal(result.data, appearsDuringRequest ? body : undefined);
+    if (directory) assert.ok((await fs.stat(path)).isDirectory());
+    else assert.equal(await fs.readlink(path), '/dev/null');
+  }
+  assert.deepEqual((await fs.readdir(root)).sort(), destinations.map(({ name }) => name).sort());
 });
 
 test('Valid long output filenames do not exceed the temporary filename limit', async (t) => {

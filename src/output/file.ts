@@ -8,7 +8,8 @@ async function targetMode(path: string): Promise<number | undefined> {
   try {
     const target = await fs.stat(path);
     if (target.isDirectory()) throw Object.assign(new Error(), { code: 'EISDIR' });
-    if (process.platform !== 'win32' && target.isFile()) return target.mode & 0o777;
+    if (!target.isFile()) throw Object.assign(new Error(), { code: 'EINVAL' });
+    if (process.platform !== 'win32') return target.mode & 0o777;
   } catch (error) {
     if (systemCode(error) !== 'ENOENT') throw error;
   }
@@ -29,14 +30,11 @@ export class OutputFile {
     let operation = 'stat';
     try {
       if (signal?.aborted) throw new AppError('CANCELLED', 'cancelled');
-      let mode = this.existingMode;
-      if (process.platform !== 'win32') {
-        mode = (await targetMode(this.path)) ?? mode;
-        if (mode !== undefined && this.existingMode === undefined) {
-          // A destination appeared while the request was running.
-          operation = 'chmod';
-          await this.handle.chmod(0o600);
-        }
+      const mode = (await targetMode(this.path)) ?? this.existingMode;
+      if (mode !== undefined && this.existingMode === undefined) {
+        // A destination appeared while the request was running.
+        operation = 'chmod';
+        await this.handle.chmod(0o600);
       }
       operation = 'write';
       await this.handle.writeFile(content, 'utf8');
@@ -78,8 +76,6 @@ export async function prepareOutput(value: string, cwd = process.cwd()): Promise
     throw new AppError('INVALID_ARGUMENT', 'emptyOutput', { option: '--output' });
   const path = resolve(cwd, value);
   try {
-    const parent = await fs.stat(dirname(path));
-    if (!parent.isDirectory()) throw Object.assign(new Error(), { code: 'ENOTDIR' });
     const existingMode = await targetMode(path);
     const temporaryPath = join(dirname(path), `.unisearch-${randomUUID()}.tmp`);
     const handle = await fs.open(

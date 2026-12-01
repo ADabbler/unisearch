@@ -199,6 +199,21 @@ test('Candidates use actual preparation constraints, skip missing/disabled sourc
   );
 });
 
+test('Auto search skips TinyFish when the query exceeds its limit', () => {
+  const values = config(['exa', 'tinyfish']);
+  const query = '字'.repeat(2000);
+  const sources = (input: string) =>
+    prepareCombinedSearch(input, { auto: true }, values, {}, 'en').sources.map(
+      (source) => source.provider,
+    );
+  assert.deepEqual(sources(query), ['exa', 'tinyfish']);
+  assert.deepEqual(sources(query + '字'), ['exa']);
+  assert.throws(
+    () => prepareCombinedSearch(query + '字', { sources: 'tinyfish' }, values, {}, 'en'),
+    { code: 'INVALID_ARGUMENT', details: { option: 'QUERY' } },
+  );
+});
+
 test('Search rejects unknown settings in the active configuration scope', () => {
   const values = config(['model', 'exa']);
   values.search = { provider: ['exa'] };

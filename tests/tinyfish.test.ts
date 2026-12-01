@@ -449,6 +449,25 @@ test('TinyFish maps HTTP and structured errors, never follows endpoint redirects
     assert.equal(r.json().error.details.http_status, status);
     assert.equal(r.json().error.details.request_id, 'fixture-id');
   }
+  f.reply(
+    {
+      error: {
+        code: 'RATE_LIMIT_EXCEEDED',
+        message: 'Daily allowance exhausted',
+        details: { reason: 'free_allowance_exhausted' },
+      },
+    },
+    429,
+  );
+  const beforeQuota = f.calls.length;
+  const quota = await f.run(['tinyfish', 'search', 'q', '--format=json'], {
+    UNISEARCH_RETRIES: '2',
+  });
+  assert.equal(f.calls.length - beforeQuota, 1);
+  assert.equal(quota.exit, 4);
+  assert.equal(quota.json().error.code, 'QUOTA_EXCEEDED');
+  assert.equal(quota.json().error.details.reason, 'free_allowance_exhausted');
+
   f.reply(error('FORBIDDEN'), 402);
   assert.equal(
     (await f.run(['tinyfish', 'search', 'q', '--format=json'])).json().error.code,

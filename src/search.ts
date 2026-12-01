@@ -207,7 +207,9 @@ export function prepareCombinedSearch(
         !(
           ['MISSING_CONFIG', 'SERVICE_DISABLED'].includes(error.code) ||
           (error.code === 'INVALID_ARGUMENT' &&
-            ['deepseekQueryTooLong', 'firecrawlQuery', 'zhipuQueryLimit'].includes(error.key))
+            ['deepseekQueryTooLong', 'firecrawlQuery', 'tinyfishText', 'zhipuQueryLimit'].includes(
+              error.key,
+            ))
         )
       )
         throw error;

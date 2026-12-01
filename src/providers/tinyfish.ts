@@ -263,7 +263,12 @@ export function prepareFetch(
   return { ...prepared, operation: 'fetch', urls, body };
 }
 
-function httpError(status: number, operation: Request['operation'], tag?: string) {
+function httpError(
+  status: number,
+  operation: Request['operation'],
+  tag?: string,
+  reason?: unknown,
+) {
   let code: AppError['code'] = 'UPSTREAM_ERROR';
   let key: MessageKey = 'tinyfishUpstream';
   let retry = [408, 429, 500, 502, 503, 504].includes(status);
@@ -278,7 +283,10 @@ function httpError(status: number, operation: Request['operation'], tag?: string
     code = 'AUTHENTICATION_ERROR';
     key = 'tinyfishAuth';
     retry = false;
-  } else if (['INSUFFICIENT_CREDITS', 'DAILY_LIMIT_EXCEEDED'].includes(tag ?? '')) {
+  } else if (
+    ['INSUFFICIENT_CREDITS', 'DAILY_LIMIT_EXCEEDED'].includes(tag ?? '') ||
+    (status === 429 && tag === 'RATE_LIMIT_EXCEEDED' && reason === 'free_allowance_exhausted')
+  ) {
     code = 'QUOTA_EXCEEDED';
     key = 'tinyfishQuota';
     retry = false;
@@ -388,46 +396,49 @@ export async function request(
     const upstreamMessage =
       typeof error?.message === 'string' && error.message.trim() ? error.message : undefined;
     let invalidBody = upstreamCode === undefined || upstreamMessage === undefined;
-    const mapped = httpError(response.status, input.operation, upstreamCode);
+    const upstreamDetails = error?.details;
+    const fields = isObject(upstreamDetails) ? upstreamDetails : undefined;
+    const reason = fields?.reason;
+    const mapped = httpError(response.status, input.operation, upstreamCode, reason);
     const details: JsonObject = { provider: 'tinyfish', http_status: response.status };
     if (context.requestId) details.request_id = context.requestId;
     if (upstreamCode !== undefined) details.upstream_code = safe(upstreamCode);
+    if (typeof reason === 'string' && reason.trim()) details.reason = safe(reason);
     if (upstreamMessage !== undefined) details.upstream_message = safe(upstreamMessage);
-    if (error) {
-      if (isObject(error.details)) {
-        for (const name of ['limit', 'window_seconds']) {
-          const value = error.details[name];
-          if (value === undefined) continue;
-          if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
-            invalidBody = true;
-          else details[name] = value;
-        }
-        if (error.details.unit !== undefined) {
-          if (typeof error.details.unit !== 'string') invalidBody = true;
-          else if (error.details.unit.trim()) details.unit = safe(error.details.unit);
-        }
-      } else if (Array.isArray(error.details)) {
-        const causes: PublicError[] = [];
-        for (const entry of error.details) {
-          if (!isObject(entry) || typeof entry.message !== 'string') {
-            invalidBody = true;
-            continue;
-          }
-          const own: JsonObject = {};
-          if (
-            Array.isArray(entry.path) &&
-            entry.path.every((v) => typeof v === 'string' || typeof v === 'number')
-          )
-            own.upstream_param = safe(entry.path.join('.'));
-          if (typeof entry.code === 'string') own.upstream_code = safe(entry.code);
-          causes.push({
-            code: mapped.code,
-            message: safe(entry.message),
-            ...(Object.keys(own).length ? { details: own } : {}),
-          });
-        }
-        if (causes.length) details.causes = causes;
+    if (fields) {
+      for (const name of ['limit', 'window_seconds']) {
+        const value = fields[name];
+        if (value === undefined) continue;
+        if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+          invalidBody = true;
+        else details[name] = value;
       }
+      const unit = fields.unit;
+      if (unit !== undefined) {
+        if (typeof unit !== 'string') invalidBody = true;
+        else if (unit.trim()) details.unit = safe(unit);
+      }
+    } else if (Array.isArray(upstreamDetails)) {
+      const causes: PublicError[] = [];
+      for (const entry of upstreamDetails) {
+        if (!isObject(entry) || typeof entry.message !== 'string') {
+          invalidBody = true;
+          continue;
+        }
+        const own: JsonObject = {};
+        if (
+          Array.isArray(entry.path) &&
+          entry.path.every((v) => typeof v === 'string' || typeof v === 'number')
+        )
+          own.upstream_param = safe(entry.path.join('.'));
+        if (typeof entry.code === 'string') own.upstream_code = safe(entry.code);
+        causes.push({
+          code: mapped.code,
+          message: safe(entry.message),
+          ...(Object.keys(own).length ? { details: own } : {}),
+        });
+      }
+      if (causes.length) details.causes = causes;
     }
     context.retryAllowed = mapped.retry;
     return {

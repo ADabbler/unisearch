@@ -1548,15 +1548,13 @@ export function createCli(version: string, options: CliOptions = {}) {
           error.details?.option === '--format' &&
           active.options.some((option) => option.long === '--format');
         const outputFormat: Format = forceTextError || invalidFormat ? 'text' : format();
-        let problem = error;
         let ui: Language;
         try {
           ui = language();
-        } catch (languageError) {
-          problem = languageError;
+        } catch {
           ui = 'en';
         }
-        return display(failure(problem, ui), { language: ui, format: outputFormat }, channels);
+        return display(failure(error, ui), { language: ui, format: outputFormat }, channels);
       }
     }
     try {

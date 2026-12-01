@@ -168,6 +168,27 @@ test('Invalid input produces one result using the recognized format', async (t) 
   }
 });
 
+test('Argument errors retain their JSON code and exit when the language cannot be resolved', async (t) => {
+  const root = temporary(t);
+  const path = join(root, 'config.json');
+  writeFileSync(path, '{');
+  for (const env of [{ UNISEARCH_CONFIG_PATH: path }, { UNISEARCH_LANG: 'invalid' }]) {
+    for (const args of [
+      ['search', '--format=json'],
+      ['status', '--json', '--unknown'],
+      ['config', 'get'],
+    ]) {
+      const channels = capture();
+      const cli = createCli('1.2.3', { channels, config: context(root, env) });
+      assert.equal(await cli.run(args), 2);
+      const result = JSON.parse(channels.out);
+      assert.equal(result.status, 'error');
+      assert.equal(result.error.code, 'INVALID_ARGUMENT');
+      assert.equal(channels.err, '');
+    }
+  }
+});
+
 test('Language failures use the public error shell and do not expose config contents', async (t) => {
   const root = temporary(t);
   const path = join(root, 'config.json');

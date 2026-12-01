@@ -6,6 +6,7 @@ import { manageSkills, preflightSkills } from '../src/skills/manage.js';
 import { parseTargets, targetPaths } from '../src/skills/targets.js';
 import { temporary, context, capture } from './helpers.js';
 import { createCli } from '../src/cli/program.js';
+import type { PublicError } from '../src/result.js';
 
 test('Target paths use platform roots and Devin overrides, and IDs are strict', () => {
   const config = { ...context('/home/test'), platform: 'linux' as const };
@@ -156,37 +157,86 @@ test('Independent failures, cancellation, source validation and overlap prefligh
   });
 });
 
-test('Failed removal and rename retain actual side effects and cleanup errors', async (t) => {
-  const root = await fs.realpath(temporary(t)),
-    source = join(root, 'source');
+test('Failed removal reports the error and prevents copying an update', async (t) => {
+  const root = await fs.realpath(temporary(t));
+  const source = join(root, 'source');
   await fs.mkdir(source);
   await fs.writeFile(join(source, 'SKILL.md'), 'new');
-  const targets = targetPaths(['codex'], context(root, {}));
-  await manageSkills('install', targets, 'en', undefined, source);
-  await fs.writeFile(join(targets[0].path, 'SKILL.md'), 'old');
+  const [target] = targetPaths(['codex'], context(root));
+  const skill = join(target.path, 'SKILL.md');
+  await fs.mkdir(target.path, { recursive: true });
+  await fs.writeFile(skill, 'old');
+
   const rm = fs.rm;
-  const removal = t.mock.method(fs, 'rm', async (...args: Parameters<typeof fs.rm>) => {
-    if (args[0] === targets[0].path) throw Object.assign(new Error(), { code: 'EACCES' });
-    return rm(...args);
-  });
-  const failed = await manageSkills('update', targets, 'en', undefined, source);
-  assert.equal(failed.result.data?.targets[0].changed, 'unknown');
-  assert.equal(await fs.readFile(join(targets[0].path, 'SKILL.md'), 'utf8'), 'old');
-  removal.mock.restore();
-  t.mock.method(fs, 'rename', async () => {
-    throw Object.assign(new Error(), { code: 'EIO' });
-  });
   t.mock.method(fs, 'rm', async (...args: Parameters<typeof fs.rm>) => {
-    if (String(args[0]).includes('.unisearch-skill-'))
-      throw Object.assign(new Error(), { code: 'EACCES' });
+    if (args[0] === target.path) throw Object.assign(new Error(), { code: 'EACCES' });
     return rm(...args);
   });
-  const renamed = await manageSkills('update', targets, 'en', undefined, source);
-  assert.equal(renamed.exitCode, 5);
-  assert.equal(renamed.result.data?.targets[0].changed, true);
-  assert.match(JSON.stringify(renamed), /cleanup/);
-  assert.match(JSON.stringify(renamed), /rename/);
-  await assert.rejects(fs.stat(targets[0].path), { code: 'ENOENT' });
+
+  for (const action of ['update', 'remove'] as const) {
+    const result = await manageSkills(action, [target], 'en', undefined, source);
+    const item = result.result.data?.targets[0];
+    assert.equal(result.exitCode, 5);
+    assert.ok(item);
+    assert.equal(item.state, 'failed');
+    assert.equal(item.changed, 'unknown');
+    const problem = item.error as PublicError;
+    assert.equal(problem.code, 'FILE_IO_ERROR');
+    assert.deepEqual(problem.details, {
+      path: target.path,
+      operation: 'remove',
+      system_code: 'EACCES',
+    });
+    assert.equal(await fs.readFile(skill, 'utf8'), 'old');
+  }
+});
+
+test('A failed update reports the partial copy and install can rebuild it', async (t) => {
+  const root = await fs.realpath(temporary(t));
+  const source = join(root, 'source');
+  await fs.mkdir(join(source, 'references'), { recursive: true });
+  await fs.writeFile(join(source, 'SKILL.md'), 'new');
+  await fs.writeFile(join(source, 'references', 'a.md'), 'reference');
+  const [target] = targetPaths(['codex'], context(root));
+  const skill = join(target.path, 'SKILL.md');
+  const local = join(target.path, 'local.md');
+  const reference = join(target.path, 'references', 'a.md');
+  await fs.mkdir(target.path, { recursive: true });
+  await fs.writeFile(skill, 'old');
+  await fs.writeFile(local, 'local edit');
+
+  const writeFile = fs.writeFile;
+  const writing = t.mock.method(
+    fs,
+    'writeFile',
+    async (...args: Parameters<typeof fs.writeFile>) => {
+      if (args[0] === reference) throw Object.assign(new Error(), { code: 'EIO' });
+      return writeFile(...args);
+    },
+  );
+  const result = await manageSkills('update', [target], 'en', undefined, source);
+  writing.mock.restore();
+
+  const item = result.result.data?.targets[0];
+  assert.equal(result.exitCode, 5);
+  assert.ok(item);
+  assert.equal(item.state, 'failed');
+  assert.equal(item.changed, true);
+  const problem = item.error as PublicError;
+  assert.equal(problem.code, 'FILE_IO_ERROR');
+  assert.deepEqual(problem.details, {
+    path: target.path,
+    operation: 'write',
+    system_code: 'EIO',
+  });
+  assert.equal(await fs.readFile(skill, 'utf8'), 'new');
+  await assert.rejects(fs.stat(local), { code: 'ENOENT' });
+  await assert.rejects(fs.stat(reference), { code: 'ENOENT' });
+
+  assert.equal((await manageSkills('install', [target], 'en', undefined, source)).exitCode, 0);
+  assert.equal(await fs.readFile(reference, 'utf8'), 'reference');
+  const status = await manageSkills('status', [target], 'en', undefined, source);
+  assert.equal(status.result.data?.targets[0].state, 'current');
 });
 
 test('Cancellation during replacement finishes current target and does not start the next', async (t) => {

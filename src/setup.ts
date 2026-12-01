@@ -4,6 +4,7 @@ import {
   fieldAt,
   providers,
   searchProviders,
+  putValue,
   redact,
   valueAt,
 } from './config/fields.js';
@@ -95,7 +96,7 @@ function previewValue(field: Field, value: JsonValue | undefined): string {
 }
 
 export class SetupDraft {
-  private edits = new Map<string, string>();
+  private edits = new Set<string>();
   selections = new Map<string, string>();
   selected: Provider[] = [];
   skills: SkillTarget[] = [];
@@ -115,29 +116,23 @@ export class SetupDraft {
       key,
       value,
     ).values;
-    this.edits.set(key, value);
+    this.edits.add(key);
   }
   selectServices(selected: Provider[]): void {
     for (const entries of [this.edits, this.selections])
       for (const key of entries.keys())
         if (key.startsWith('providers.') && !selected.includes(key.split('.')[1] as Provider))
           entries.delete(key);
-    this.values = structuredClone(this.document.values);
-    for (const [key, value] of this.edits)
-      this.values = prepareMutation(
-        { ...this.document, values: this.values },
-        this.context.env,
-        this.language,
-        key,
-        value,
-      ).values;
+    const values = structuredClone(this.document.values) as JsonObject;
+    for (const key of this.edits) putValue(values, key, valueAt(this.values, key) as JsonValue);
+    this.values = values;
     this.selected = selected;
     for (const provider of selected)
       if (valueAt(this.values, `providers.${provider}.enabled`) === false)
         this.set(`providers.${provider}.enabled`, 'true');
   }
   changes(): JsonObject[] {
-    return [...this.edits.keys()]
+    return [...this.edits]
       .filter(
         (key) => !isDeepStrictEqual(valueAt(this.document.values, key), valueAt(this.values, key)),
       )
@@ -145,7 +140,7 @@ export class SetupDraft {
   }
   overrides(): JsonObject {
     return Object.fromEntries(
-      [...this.edits.keys()].flatMap((key) => {
+      [...this.edits].flatMap((key) => {
         const environment = fieldAt(key).environment;
         return environment && this.context.env[environment] !== undefined
           ? [[key, environment]]

@@ -13,10 +13,8 @@ export const skillSource = join(dirname(findPackageJSON(import.meta.url)!), 'ski
 export type SkillAction = 'install' | 'update' | 'status' | 'remove';
 export type TargetResult = JsonObject & TargetPath & { state: string };
 export type SkillsData = JsonObject & { targets: TargetResult[] };
-type Node =
-  | { kind: 'directory'; children: Map<string, Node> }
-  | { kind: 'file'; bytes: Buffer }
-  | { kind: 'link' };
+type Directory = { kind: 'directory'; children: Map<string, Node> };
+type Node = Directory | { kind: 'file'; bytes: Buffer } | { kind: 'link' };
 
 async function readTree(
   path: string,
@@ -137,13 +135,15 @@ export async function preflightSkills(
     throw new AppError('INVALID_ARGUMENT', 'skillsOverlap');
 }
 
-async function writeTree(node: Node, path: string, signal?: AbortSignal): Promise<void> {
-  checkCancellation(signal);
-  if (node.kind === 'file') await fs.writeFile(path, node.bytes, { flag: 'wx' });
-  else if (node.kind === 'directory') {
-    await fs.mkdir(path);
-    for (const [name, child] of node.children) await writeTree(child, join(path, name), signal);
-  } else throw new AppError('FILE_IO_ERROR', 'skillNode', { path });
+async function writeTree(directory: Directory, path: string): Promise<void> {
+  for (const [name, node] of directory.children) {
+    const target = join(path, name);
+    if (node.kind === 'file') await fs.writeFile(target, node.bytes, { flag: 'wx' });
+    else if (node.kind === 'directory') {
+      await fs.mkdir(target);
+      await writeTree(node, target);
+    } else throw new AppError('FILE_IO_ERROR', 'skillNode', { path: target });
+  }
 }
 
 export async function manageSkills(
@@ -156,23 +156,23 @@ export async function manageSkills(
   const data: SkillsData = {
     targets: targets.map((target) => ({ ...target, state: 'not_started' })),
   };
-  let tree: Node | undefined;
+  let tree: Directory | undefined;
   if (action !== 'remove' && targets.length) {
     try {
-      tree = await readTree(source, true, true, true, signal);
+      const root = await readTree(source, true, true, true, signal);
+      if (root?.kind !== 'directory' || root.children.get('SKILL.md')?.kind !== 'file')
+        throw new AppError('FILE_IO_ERROR', 'skillNode', { path: source });
+      tree = root;
     } catch (error) {
       if (signal?.aborted)
         return failure(new AppError('CANCELLED', 'cancelled'), language, success(data));
       throw error;
     }
-    if (tree?.kind !== 'directory' || tree.children.get('SKILL.md')?.kind !== 'file')
-      throw new AppError('FILE_IO_ERROR', 'skillNode', { path: source });
   }
   let fatal: unknown;
   for (const item of data.targets) {
     if (signal?.aborted) break;
     let changed: boolean | 'unknown' = false;
-    let temporary: string | undefined;
     let operation = 'read';
     try {
       const parent = await canonicalPath(dirname(item.path));
@@ -183,43 +183,41 @@ export async function manageSkills(
           ? rawExisting
           : await readComparableTree(path, signal);
       checkCancellation(signal);
-      if (action === 'remove') {
-        operation = 'remove';
-        if (existing) {
-          changed = existing.kind === 'directory' ? 'unknown' : false;
-          await fs.rm(path, { recursive: existing.kind === 'directory' });
-          changed = true;
-        }
-        item.state = existing ? 'removed' : 'absent';
-      } else if (!existing && action === 'update')
-        throw new AppError('SKILL_NOT_INSTALLED', 'skillsMissing');
-      else {
+      if (action !== 'remove') {
+        if (!existing && action === 'update')
+          throw new AppError('SKILL_NOT_INSTALLED', 'skillsMissing');
         const differences = existing ? compare(tree!, existing) : {};
         if (action === 'status') {
           if (!existing) item.state = 'absent';
           else if (Object.keys(differences).length) item.state = 'different';
           else item.state = 'current';
           if (item.state === 'different') item.differences = differences;
-        } else if (existing && !Object.keys(differences).length) item.state = 'unchanged';
-        else {
-          operation = 'prepare';
-          await fs.mkdir(parent, { recursive: true });
-          temporary = await fs.mkdtemp(join(parent, '.unisearch-skill-'));
-          const staged = join(temporary, 'unisearch');
-          await writeTree(tree!, staged, signal);
-          checkCancellation(signal);
-          if (existing) {
-            operation = 'remove';
-            changed = existing.kind === 'directory' ? 'unknown' : false;
-            await fs.rm(path, { recursive: existing.kind === 'directory' });
-            changed = true;
-          }
-          operation = 'rename';
-          await fs.rename(staged, path);
-          changed = true;
-          item.state = existing ? 'updated' : 'installed';
+          continue;
         }
+        if (existing && !Object.keys(differences).length) {
+          item.state = 'unchanged';
+          continue;
+        }
+        operation = 'prepare';
+        await fs.mkdir(parent, { recursive: true });
+        checkCancellation(signal);
       }
+      if (rawExisting) {
+        operation = 'remove';
+        const recursive = rawExisting.kind === 'directory';
+        changed = recursive ? 'unknown' : false;
+        await fs.rm(path, { recursive });
+        changed = true;
+      }
+      if (action === 'remove') {
+        item.state = rawExisting ? 'removed' : 'absent';
+        continue;
+      }
+      operation = 'write';
+      await fs.mkdir(path);
+      changed = true;
+      await writeTree(tree!, path);
+      item.state = existing ? 'updated' : 'installed';
     } catch (error) {
       let known: AppError;
       if (error instanceof AppError) known = error;
@@ -229,23 +227,6 @@ export async function manageSkills(
       item.error = known.public(language);
       if (action !== 'status') item.changed = changed;
       if (known.code === 'INTERNAL_ERROR' || known.code === 'CANCELLED') fatal = known;
-    }
-    if (temporary) {
-      try {
-        await fs.rm(temporary, { recursive: true });
-      } catch (error) {
-        const problem = systemCode(error)
-          ? fileError(error, temporary, 'cleanup')
-          : new AppError('INTERNAL_ERROR', 'internal');
-        if (problem.code === 'INTERNAL_ERROR') fatal = problem;
-        const cleanup = problem.public(language);
-        const prior = item.error as JsonObject | undefined;
-        item.error = prior
-          ? { ...prior, details: { ...(prior.details as JsonObject), causes: [cleanup] } }
-          : cleanup;
-        item.state = 'failed';
-        item.changed = changed;
-      }
     }
     if (fatal) break;
   }

@@ -243,6 +243,44 @@ test('Setup preserves existing defaults and environment credentials; service sel
   });
 });
 
+test('Reselecting services preserves valid model edits and restores deselected settings', async (t) => {
+  const root = temporary(t);
+  const path = join(root, 'config.json');
+  const original = {
+    providers: {
+      model: {
+        model: { id: 'primary', effort: 'high' },
+        fallback_models: [{ id: 'backup', effort: 'high' }],
+      },
+      exa: { base_url: 'https://original.example', search: { limit: 7 } },
+    },
+    execution: { retries: 0 },
+  };
+  await fs.writeFile(path, JSON.stringify(original));
+  const draft = new SetupDraft(
+    { path, source: 'default', exists: true, values: original },
+    context(root),
+    'en',
+  );
+  draft.selectServices(['model', 'exa']);
+  draft.set('providers.model.model.id', 'intermediate');
+  draft.set('providers.model.model.effort', 'low');
+  draft.set('providers.model.model.id', 'backup');
+  draft.set('providers.exa.base_url', 'https://draft.example');
+  draft.selectServices(['model', 'exa']);
+  draft.selectServices(['model']);
+
+  assert.deepEqual(JSON.parse(await fs.readFile(path, 'utf8')), original);
+  assert.equal((await applySetup(draft, path, new AbortController().signal)).exitCode, 0);
+  assert.deepEqual(JSON.parse(await fs.readFile(path, 'utf8')), {
+    ...original,
+    providers: {
+      ...original.providers,
+      model: { ...original.providers.model, model: { id: 'backup', effort: 'low' } },
+    },
+  });
+});
+
 test('Setup returns to the previous menu item and retains draft edits until save', async (t) => {
   const root = temporary(t),
     path = join(root, 'config.json');
@@ -813,8 +851,11 @@ test('Save failure prevents Skill writes; successful config and failed installat
     source = join(root, 'source');
   await fs.mkdir(source);
   await fs.writeFile(join(source, 'SKILL.md'), 'skill');
+  const original = { execution: { retries: 0 } };
+  const originalText = JSON.stringify(original);
+  await fs.writeFile(path, originalText);
   const draft = new SetupDraft(
-    { path, source: 'default', exists: false, values: {} },
+    { path, source: 'default', exists: true, values: original },
     context(root),
     'en',
   );
@@ -834,6 +875,9 @@ test('Save failure prevents Skill writes; successful config and failed installat
   );
   assert.equal(cancellationOutput.out, '');
   assert.ok(cancellationOutput.err.trim());
+  assert.equal(cancelledBeforeSave.result.data?.config.state, 'not_saved');
+  assert.equal(await fs.readFile(path, 'utf8'), originalText);
+  await assert.rejects(fs.stat(draft.targets()[0].path), { code: 'ENOENT' });
   const abort = new AbortController();
   const failure = await applySetup(draft, root, abort.signal, source);
   assert.equal(failure.exitCode, 5);
@@ -854,7 +898,7 @@ test('Save failure prevents Skill writes; successful config and failed installat
   const cancelled = await applySetup(draft, path, abort.signal, source);
   assert.equal(cancelled.exitCode, 130);
   assert.equal(cancelled.result.data?.config.state, 'saved');
-  assert.equal(JSON.parse(await fs.readFile(path, 'utf8')).language, 'zh');
+  assert.deepEqual(JSON.parse(await fs.readFile(path, 'utf8')), { ...original, language: 'zh' });
   const output = capture();
   assert.equal(
     await display(cancelled, { format: 'text', language: 'zh', renderText: renderSetup }, output),

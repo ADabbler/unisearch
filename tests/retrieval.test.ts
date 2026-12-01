@@ -372,6 +372,34 @@ test('Malformed extraction preserves complete pages across later failure and out
   assert.equal(recovered.json().data.provider, 'firecrawl');
 });
 
+test('Fetch saves valid Tavily text when extraction has malformed entries and fallback fails', async (t) => {
+  const f = await fixture(t);
+  f.save({ fetch: { providers: ['tavily', 'firecrawl'] } });
+  const page = { url, raw_content: 'Complete page.' };
+  for (const [index, body] of [
+    { results: [null, page], failed_results: [] },
+    { results: [page], failed_results: [null] },
+    { results: [page], failed_results: null },
+  ].entries()) {
+    f.reply({
+      '/tavily/extract': { body },
+      '/firecrawl/scrape': { status: 401, body: {} },
+    });
+    const output = join(f.root, `retained-${index}.json`);
+    const result = await f.run(['fetch', url, '--format=json', '--output', output]);
+    assert.equal(result.exit, 4);
+
+    const saved = JSON.parse(readFileSync(output, 'utf8'));
+    assert.equal(saved.status, 'error');
+    assert.equal(saved.error.code, 'ALL_PROVIDERS_FAILED');
+    assert.equal(saved.error.details.failures[0].code, 'INVALID_RESPONSE');
+    assert.deepEqual(saved.data, {
+      provider: 'tavily',
+      results: [{ url, text: page.raw_content }],
+    });
+  }
+});
+
 test('Shared deadline and Retry-After use remaining time across actual provider requests', async (t) => {
   const f = await fixture(t);
   let now = 0;

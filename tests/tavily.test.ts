@@ -516,14 +516,15 @@ test('Extract completeness uses both arrays, preserves redirect URLs and disting
   );
   assert.equal(partial.exitCode, 6);
   assert.equal(partial.result.error?.details?.provider, undefined);
-  assert.deepEqual(partial.result.error?.details?.failures, [
-    {
-      url: b,
-      code: 'UPSTREAM_ERROR',
-      message: '网页提取失败',
-      details: { reason: 'extraction_failed', upstream_message: 'Failed to retrieve content' },
-    },
-  ]);
+  const pageFailure = partial.result.error?.details?.failures?.[0];
+  assert.equal(partial.result.error?.details?.failures?.length, 1);
+  assert.ok(pageFailure && 'url' in pageFailure);
+  assert.equal(pageFailure.url, b);
+  assert.equal(pageFailure.code, 'UPSTREAM_ERROR');
+  assert.deepEqual(pageFailure.details, {
+    reason: 'extraction_failed',
+    upstream_message: 'Failed to retrieve content',
+  });
   const single = prepareExtract([a], {}, {}, env, 'en');
   const secretUrl = `https://example.com/${env.UNISEARCH_TAVILY_API_KEY}`;
   assert.doesNotMatch(
@@ -558,15 +559,20 @@ test('Extract completeness uses both arrays, preserves redirect URLs and disting
         ?.code,
       'INVALID_RESPONSE',
     );
+  assert.throws(() => extractResult({}, single, 'en'), { code: 'INVALID_RESPONSE' });
   for (const broken of [
-    {},
     { results: [] },
     { results: [], failed_results: null },
     { results: [null], failed_results: [] },
     { results: [{ raw_content: 'A' }], failed_results: [] },
     { results: [], failed_results: [{ url: 'bad', error: 'bad' }] },
-  ])
-    assert.throws(() => extractResult(broken, single, 'en'), { code: 'INVALID_RESPONSE' });
+  ]) {
+    const result = extractResult(broken, single, 'en');
+    assert.equal(result.exitCode, 4);
+    assert.equal(result.result.error?.code, 'INVALID_RESPONSE');
+    assert.equal(result.result.error?.details?.http_status, 200);
+    assert.equal(result.result.data, undefined);
+  }
   const mismatch = extractResult(
     { results: [{ url: a, raw_content: '# A' }], failed_results: [] },
     request,
@@ -601,11 +607,41 @@ test('Extract completeness uses both arrays, preserves redirect URLs and disting
     ).result.data?.content_type,
     'snippets',
   );
-  assert.equal(
-    extractResult({ results: [{ url: a, raw_content: '' }], failed_results: [] }, snippets, 'zh')
-      .result.error?.message,
-    '未取得相关片段',
+  const emptySnippets = extractResult(
+    { results: [{ url: a, raw_content: '' }], failed_results: [] },
+    snippets,
+    'zh',
   );
+  assert.equal(emptySnippets.exitCode, 4);
+  assert.equal(emptySnippets.result.error?.details?.reason, 'empty_content');
+});
+
+test('Malformed extraction retains valid upstream failures without any readable text', async () => {
+  const request = prepareExtract([a, b], {}, {}, env, 'en');
+  const upstreamMessage = 'Origin returned a denial';
+  const { outcome, retry } = await requestExtract(
+    request,
+    { signal: new AbortController().signal },
+    'en',
+    async () =>
+      Response.json({
+        results: [null],
+        failed_results: [{ url: b, error: upstreamMessage }],
+        request_id: 'extract-fixture-id',
+      }),
+  );
+  assert.equal(outcome.exitCode, 4);
+  assert.equal(outcome.result.data, undefined);
+  assert.equal(retry, false);
+  const error = outcome.result.error;
+  assert.equal(error?.code, 'INVALID_RESPONSE');
+  assert.equal(error.details?.http_status, 200);
+  assert.equal(error.details?.request_id, 'extract-fixture-id');
+  const [pageFailure] = error.details?.failures ?? [];
+  assert.ok(pageFailure && 'url' in pageFailure);
+  assert.equal(pageFailure.url, b);
+  assert.equal(pageFailure.code, 'UPSTREAM_ERROR');
+  assert.equal(pageFailure.details?.upstream_message, upstreamMessage);
 });
 
 test('Tavily standalone diagnostics redact all configured credentials without rewriting content', async () => {

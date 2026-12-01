@@ -412,12 +412,17 @@ export function extractResult(
   language: Language,
 ): Outcome<ExtractData> {
   const entries = resultsArray(body);
-  if (!isObject(body) || !Array.isArray(body.failed_results)) throw responseError();
+  const failedEntries =
+    isObject(body) && Array.isArray(body.failed_results) ? body.failed_results : undefined;
+  let malformed = failedEntries === undefined;
   const results: ExtractData['results'] = [];
   const failures: UrlFailure[] = [];
   const safe = (value: string) => redactDiagnostics(value, request.secrets) as string;
   for (const item of entries) {
-    if (!isObject(item) || !validPageUrl(item.url)) throw responseError();
+    if (!isObject(item) || !validPageUrl(item.url)) {
+      malformed = true;
+      continue;
+    }
     if (typeof item.raw_content !== 'string')
       failures.push({
         url: safe(item.url),
@@ -435,8 +440,11 @@ export function extractResult(
       });
     else results.push({ url: item.url, text: item.raw_content });
   }
-  for (const item of body.failed_results) {
-    if (!isObject(item) || !validPageUrl(item.url)) throw responseError();
+  for (const item of failedEntries ?? []) {
+    if (!isObject(item) || !validPageUrl(item.url)) {
+      malformed = true;
+      continue;
+    }
     failures.push(
       typeof item.error === 'string' && item.error.trim()
         ? extractFailure(safe(item.url), safe(item.error), language)
@@ -447,21 +455,25 @@ export function extractResult(
     );
   }
   const data: ExtractData = { provider: 'tavily', content_type: request.contentType, results };
-  const mismatch = entries.length + body.failed_results.length !== request.urls.length;
-  if (!mismatch && !failures.length) return success(data);
+  const mismatch =
+    failedEntries !== undefined && entries.length + failedEntries.length !== request.urls.length;
+  if (!malformed && !mismatch && !failures.length) return success(data);
   const details = {
     ...(results.length ? {} : { provider: 'tavily' }),
+    ...(malformed ? { http_status: 200 } : {}),
     ...(failures.length ? { failures } : {}),
     ...(mismatch ? { reason: 'result_count_mismatch' } : {}),
   };
-  if (mismatch) {
-    const outcome = failure<ExtractData>(
-      new AppError('INVALID_RESPONSE', 'tavilyCount', details),
+  if (malformed || mismatch)
+    return failure(
+      new AppError(
+        'INVALID_RESPONSE',
+        malformed ? 'tavilyInvalidResponse' : 'tavilyCount',
+        details,
+      ),
       language,
+      results.length ? success(data) : undefined,
     );
-    if (results.length) outcome.result.data = data;
-    return outcome;
-  }
   if (results.length)
     return {
       result: {

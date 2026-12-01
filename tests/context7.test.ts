@@ -109,6 +109,10 @@ test('Context7 mappings retain useful metadata, empty results and explanation-on
     '/example/ui/v2',
   );
   assert.equal(mapped.library_id, '/example/ui/v2');
+  assert.equal(
+    ctx7.docsData({ ...docs, libraryId: '/example/new-ui/v2' }, '/example/ui/v2').library_id,
+    '/example/new-ui/v2',
+  );
   assert.deepEqual(mapped.rules, { library_own: ['rule'] });
   const explanation = ctx7.docsData(
     {
@@ -308,6 +312,8 @@ test('Context7 HTTP CLI supports auth, output, retries and errors without changi
     [403, 'denied', 'ACCESS_DENIED'],
     [202, 'library_not_finalized', 'CONTENT_UNAVAILABLE'],
     [404, 'tag_not_found', 'CONTENT_UNAVAILABLE'],
+    [404, 'version_not_found', 'CONTENT_UNAVAILABLE'],
+    [404, 'unknown', 'UPSTREAM_ERROR'],
     [422, 'no_code_found', 'CONTENT_UNAVAILABLE'],
     [422, 'unknown', 'UPSTREAM_ERROR'],
     [301, 'library_redirected', 'UPSTREAM_ERROR'],
@@ -322,7 +328,13 @@ test('Context7 HTTP CLI supports auth, output, retries and errors without changi
     const failed = await run(['ctx7', 'docs', '/a/b/v1', 'q', '--format', 'json'], {
       UNISEARCH_CTX7_API_KEY: 'fixture-key',
     });
-    assert.equal(JSON.parse(failed.out).error.code, expected);
+    const { error } = JSON.parse(failed.out);
+    assert.equal(error.code, expected);
+    if (http === 404) {
+      assert.equal(failed.exit, 4);
+      assert.equal(error.details.http_status, 404);
+      assert.equal(error.details.upstream_code, tag);
+    }
     assert.equal(calls.length, before + 1);
     assert.doesNotMatch(failed.out, /fixture-key|user:pass/);
   }

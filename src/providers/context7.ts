@@ -412,9 +412,11 @@ export function docsData(value: unknown, libraryId?: string): DocsData {
     if (breadcrumb) result.breadcrumb = breadcrumb;
     return result;
   });
+  let resolvedLibraryId = libraryId;
+  if (libraryId !== undefined && validLibraryId(body.libraryId)) resolvedLibraryId = body.libraryId;
   const result: DocsData = {
     provider: 'ctx7',
-    ...(libraryId === undefined ? {} : { library_id: libraryId }),
+    ...(resolvedLibraryId === undefined ? {} : { library_id: resolvedLibraryId }),
     code_snippets,
     info_snippets,
   };
@@ -536,7 +538,7 @@ function httpError(
   };
   const unavailable: Record<number, string[]> = {
     202: ['library_not_finalized'],
-    404: ['library_not_found', 'tag_not_found', 'no_snippets_found'],
+    404: ['library_not_found', 'tag_not_found', 'version_not_found', 'no_snippets_found'],
     422: ['library_too_large', 'no_code_found'],
   };
   let mapped = common[status];

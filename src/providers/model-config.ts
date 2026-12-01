@@ -22,17 +22,16 @@ import type { JsonObject, JsonValue } from '../result.js';
 const connectionFields = [
   'providers.model.api_key',
   'providers.model.base_url',
-  'providers.model.protocol',
-  'providers.model.tools',
   'providers.model.stream',
   'execution.timeout_seconds',
   'execution.retries',
   'execution.fallback',
 ];
+const primaryFields = [...connectionFields, 'providers.model.protocol', 'providers.model.tools'];
 export const modelSearch: OperationDefinition = {
   provider: 'model',
   operation: 'search',
-  required: [...connectionFields, 'providers.model.model.id', 'providers.model.fallback_models'],
+  required: [...primaryFields, 'providers.model.model.id', 'providers.model.fallback_models'],
   optional: ['providers.model.model.effort'],
 };
 export interface ModelOptions {
@@ -86,7 +85,7 @@ export function prepareModel(
   const overrides: Record<string, ResolvedField> = {};
   for (const [path, value] of [
     ['providers.model.stream', options.stream],
-    ['execution.fallback', options.model !== undefined ? false : options.fallback],
+    ['execution.fallback', selectedId !== undefined ? false : options.fallback],
     ['execution.timeout_seconds', options.timeout],
   ] as const)
     if (value !== undefined)
@@ -95,7 +94,11 @@ export function prepareModel(
     values,
     env,
     language,
-    { provider: 'model', operation: 'search', required: connectionFields },
+    {
+      provider: 'model',
+      operation: 'search',
+      required: selectedId === undefined ? primaryFields : connectionFields,
+    },
     overrides,
   );
   const get = (path: string) => settings[path].value!;
@@ -107,7 +110,7 @@ export function prepareModel(
         ),
         language,
       );
-    const setting = resolveField(values, env, fieldAt(path));
+    const setting = settings[path] ?? resolveField(values, env, fieldAt(path));
     assertValid(setting.problems, language);
     if (required && setting.value === undefined)
       throw new AppError('MISSING_CONFIG', 'missingRequired', { provider: 'model', field: path });
@@ -147,27 +150,14 @@ export function prepareModel(
   let candidates: ModelCandidate[];
   if (selectedId !== undefined) {
     const id = selectedId;
-    let selected: ModelCandidate = { id, ...(effort === undefined ? {} : { effort }) };
-    if (effort === undefined) {
-      const mainId = read('providers.model.model.id');
-      if (mainId === id) {
-        const mainEffort = read('providers.model.model.effort') as string | undefined;
-        selected = { id, ...(mainEffort === undefined ? {} : { effort: mainEffort }) };
-      } else {
-        const found = fallbackEntry(id);
-        if (found) selected = found;
-      }
+    const primaryId = resolveField(values, env, fieldAt('providers.model.model.id')).value;
+    if (primaryId === id) {
+      const selectedEffort = effort ?? (read('providers.model.model.effort') as string | undefined);
+      candidates = [{ id, ...(selectedEffort === undefined ? {} : { effort: selectedEffort }) }];
     } else {
-      const main = valueAt(values, 'providers.model.model');
-      const primaryId =
-        env.UNISEARCH_MODEL_ID ??
-        (isObject(main) && typeof main.id === 'string' ? main.id : undefined);
-      if (primaryId !== id) {
-        const found = fallbackEntry(id, { ignoreEffort: true });
-        if (found) selected = { ...found, effort };
-      }
+      const selected = fallbackEntry(id, { ignoreEffort: effort !== undefined }) ?? { id };
+      candidates = [effort === undefined ? selected : { ...selected, effort }];
     }
-    candidates = [selected];
   } else {
     const id = read('providers.model.model.id', true) as string;
     const selected = effort ?? (read('providers.model.model.effort') as string | undefined);
@@ -186,13 +176,13 @@ export function prepareModel(
       return true;
     })
     .map(normalizeCandidate);
-  const protocol = get('providers.model.protocol') as ModelProtocol;
+  const protocol = candidates[0].protocol ?? (read('providers.model.protocol') as ModelProtocol);
   return {
     baseUrl: (get('providers.model.base_url') as string).replace(/\/+$/, ''),
     apiKey: get('providers.model.api_key') as string,
     protocol,
     stream: get('providers.model.stream') as boolean,
-    tools: expandTools(get('providers.model.tools') as JsonValue[]),
+    tools: candidates[0].tools ?? expandTools(read('providers.model.tools') as JsonValue[]),
     candidates,
     query,
     timeout: get('execution.timeout_seconds') as number,

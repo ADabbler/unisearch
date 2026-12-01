@@ -276,6 +276,29 @@ test('CLI selection applies the saved protocol and tools with or without explici
   );
 });
 
+test('An explicitly selected backup validates only the protocol and tools it inherits', () => {
+  const backup = { id: 'backup', protocol: 'chat-completions', tools: ['web_search'] };
+  const select = (entry: JsonObject) => {
+    const model = { protocol: 'invalid', tools: false, fallback_models: [entry] };
+    return prepare({ providers: { model } }, { model: 'backup' });
+  };
+  const request = select(backup);
+  const body = modelBody(request, request.candidates[0], 'instructions');
+  assert.ok(Array.isArray(body.messages));
+  assert.deepEqual(body.tools, [{ type: 'web_search' }]);
+  for (const field of ['protocol', 'tools']) {
+    const entry: JsonObject = { ...backup };
+    delete entry[field];
+    assert.throws(
+      () => select(entry),
+      (error) =>
+        error instanceof AppError &&
+        error.code === 'INVALID_CONFIG' &&
+        error.details?.field === `providers.model.${field}`,
+    );
+  }
+});
+
 test('Fallback protocol selects its endpoint and response parser', async () => {
   const plan = prepareCombinedSearch(
     'q',
@@ -1485,6 +1508,37 @@ test('Generic connection failures, policy refusals and account errors never caus
     );
     assert.equal(outcome.result.error?.code, 'NETWORK_ERROR');
     assert.equal(calls, 1);
+  }
+});
+
+test('Responses reports rate limits in HTTP 200 and retries only before text starts', async () => {
+  const headers = { 'retry-after': '7' };
+  for (const format of ['json', 'stream', 'stream-after-text'] as const) {
+    const request = prepare({}, { stream: format !== 'json' });
+    const error = { code: 'rate_limit_exceeded', message: 'Fixture rate limit' };
+    const failed = { status: 'failed', error };
+    const hasText = format === 'stream-after-text';
+    const result = await requestModel(
+      request,
+      request.candidates[0],
+      'prompt',
+      { signal: new AbortController().signal },
+      'en',
+      async () => {
+        if (format === 'json') return Response.json(failed, { headers });
+        const text = hasText ? textDelta('responses', 'partial answer') : '';
+        return new Response(text + event({ type: 'response.failed', response: failed }), {
+          headers: { ...headers, 'content-type': 'text/event-stream' },
+        });
+      },
+    );
+    assert.equal(result.outcome.exitCode, 4);
+    assert.equal(result.outcome.result.error?.code, 'RATE_LIMITED');
+    assert.equal(result.outcome.result.error?.details?.upstream_code, error.code);
+    assert.equal(result.outcome.result.data, undefined);
+    assert.equal(result.retry, !hasText);
+    assert.equal(result.retryAfter, hasText ? undefined : headers['retry-after']);
+    assert.equal(result.fallback, hasText ? undefined : 'model');
   }
 });
 

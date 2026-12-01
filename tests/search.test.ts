@@ -117,30 +117,31 @@ test('Dedicated model search ignores the configured source list and shares model
     requests.push(await body(req));
     res.end(JSON.stringify(answer));
   });
+  writeFileSync(
+    file,
+    JSON.stringify({
+      search: { providers: ['unknown'] },
+      providers: { model: { fallback_models: [{ id: 'chosen', effort: 'high' }] } },
+    }),
+  );
   for (const command of [['model', 'search'], ['search']]) {
-    writeFileSync(
-      file,
-      JSON.stringify({
-        search: { providers: ['unknown'] },
-        providers: { model: { fallback_models: [{ id: 'backup' }] } },
-      }),
-    );
+    const combined = command[0] === 'search';
     const channels = capture();
     const exit = await createCli('test', {
       config: context(root, {
         ...env,
         UNISEARCH_CONFIG_PATH: file,
         UNISEARCH_MODEL_BASE_URL: base,
+        UNISEARCH_MODEL_ID: 'invalid default model',
       }),
       channels,
     }).run([
       ...command,
       'q',
-      ...(command.length === 1 ? ['--sources', 'model'] : []),
+      ...(combined ? ['--sources', 'model'] : []),
       '--model',
       'chosen',
-      '--effort',
-      'low',
+      ...(combined ? ['--effort', 'low'] : []),
       '--no-stream',
       '--no-fallback',
       '--format=json',
@@ -152,7 +153,7 @@ test('Dedicated model search ignores the configured source list and shares model
     const request = requests.at(-1)!;
     assert.equal(request.model, 'chosen');
     assert.equal(request.stream, false);
-    assert.deepEqual(request.reasoning, { effort: 'low' });
+    assert.deepEqual(request.reasoning, { effort: combined ? 'low' : 'high' });
   }
   assert.equal(requests.length, 2);
 });

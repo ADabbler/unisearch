@@ -97,7 +97,7 @@ export function httpError(status: number, error?: Record<string, unknown>): Http
       ...(effort && unsupported ? { fallback: 'candidate' as const } : {}),
     };
   }
-  if (status === 429)
+  if (status === 429 || (status === 200 && code === 'rate_limit_exceeded'))
     return { code: 'RATE_LIMITED', key: 'modelRate', retry: true, fallback: 'model' };
   if (status === 408 || status === 504)
     return { code: 'TIMEOUT', key: 'requestTimeout', retry: true };
@@ -129,6 +129,7 @@ export async function requestModel(
     return details;
   }
   let streamStarted = false;
+  let retryAfter: string | undefined;
   try {
     const protocol = effectiveProtocol(request, candidate);
     const response = await transport(requestUrl(request, candidate), {
@@ -143,6 +144,7 @@ export async function requestModel(
       body: JSON.stringify(modelBody(request, candidate, instructions)),
     });
     context.httpStatus = response.status;
+    retryAfter = response.headers.get('retry-after') ?? undefined;
     context.retryAllowed = response.status === 200 || httpError(response.status).retry;
     const id = response.headers.get('x-request-id');
     if (id) context.requestId = safe(id);
@@ -187,7 +189,7 @@ export async function requestModel(
       ),
       retry: mapped.retry,
       fallback: mapped.fallback,
-      retryAfter: response.headers.get('retry-after') ?? undefined,
+      retryAfter,
     };
   } catch (error) {
     if (context.signal.aborted) throw error;
@@ -204,12 +206,14 @@ export async function requestModel(
         type: details.upstream_type,
         param: details.upstream_param,
       });
+      const retry = !streamStarted && mapped.retry;
       return {
         outcome: failure(
           new AppError(mapped.code, mapped.key, safeDetails(details, mapped.key)),
           language,
         ),
-        retry: streamStarted ? false : mapped.retry,
+        retry,
+        retryAfter: retry ? retryAfter : undefined,
         ...(streamStarted || !mapped.fallback ? {} : { fallback: mapped.fallback }),
       };
     }

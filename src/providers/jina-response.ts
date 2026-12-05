@@ -11,6 +11,7 @@ import type { Request } from './jina.js';
 export type SearchType = 'web' | 'news' | 'images';
 export type Page = JsonObject & {
   url: string;
+  final_url?: string;
   title?: string;
   text?: string;
   description?: string;
@@ -86,6 +87,10 @@ export function parseResponse(
     const index = results.length;
     results.push(page);
     const badField = (field: string) => invalid('jinaFieldInvalid', { index, field });
+    if (entry.finalUrl != null) {
+      if (!validPageUrl(entry.finalUrl)) badField('finalUrl');
+      else if (entry.finalUrl !== page.url) page.final_url = entry.finalUrl;
+    }
     const optionalText = (field: string): string | undefined => {
       const value = entry[field];
       if (value == null) return undefined;

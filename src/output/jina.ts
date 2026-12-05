@@ -12,7 +12,7 @@ import {
   rankedResults,
   renderPages,
 } from './markdown.js';
-import { warnings } from './firecrawl.js';
+import { contentInfo, warnings } from './firecrawl.js';
 
 export function pageContent(page: Page, language: Language, single: boolean): string[] {
   const preview = page.summary ?? page.description;
@@ -30,6 +30,7 @@ export function pageContent(page: Page, language: Language, single: boolean): st
   if (page.num_pages !== undefined)
     sections.push(`${text(language, 'jinaDocumentPagesLabel')}${sep}${page.num_pages}`);
   sections.push(...warnings(page.warnings, language));
+  sections.push(...contentInfo(page, language));
   if (preview) sections.push(proseField(language, 'summaryLabel', preview));
   if (page.image_url) {
     const name = new URL(page.image_url).pathname.split('/').at(-1) || page.image_url;

@@ -214,11 +214,20 @@ test('Jina usage is validated independently of verbose and belongs only to compl
 
 test('Jina output and files preserve partial data, diagnostic redaction and ordinary Markdown under verbose', async (t) => {
   const f = await fixture(t);
-  f.save({ providers: { jina: { api_key: 'old-secret' }, exa: { api_key: 'peer-secret' } } });
+  f.save({
+    fetch: { providers: ['jina'] },
+    providers: { jina: { api_key: 'old-secret' }, exa: { api_key: 'peer-secret' } },
+  });
   const secretText = 'old-secret peer-secret fixture-jina-key';
+  const finalUrl = 'https://example.org/guide/installation';
   f.reply(
     envelope(
-      { ...page, content: secretText, warning: `${secretText}\nAuthorization: Bearer hidden` },
+      {
+        ...page,
+        finalUrl,
+        content: secretText,
+        warning: `${secretText}\nAuthorization: Bearer hidden`,
+      },
       99,
     ),
     200,
@@ -226,13 +235,15 @@ test('Jina output and files preserve partial data, diagnostic redaction and ordi
   );
   const json = await f.run(['jina', 'fetch', url, '--format=json', '--verbose'], key);
   assert.equal(json.json().data.results[0].text, secretText);
+  assert.equal(json.json().data.results[0].final_url, finalUrl);
   assert.doesNotMatch(
     JSON.stringify(json.json().data.results[0].warnings),
     /old-secret|peer-secret|fixture-jina-key|hidden/,
   );
   assert.doesNotMatch(JSON.stringify(json.json().meta), /old-secret|peer-secret|fixture-jina-key/);
   const file = join(f.root, 'page.md');
-  const normal = await f.run(['jina', 'fetch', url], key);
+  const normal = await f.run(['fetch', url], key);
+  assert.ok(normal.channels.out.includes(finalUrl));
   const saved = await f.run(['jina', 'fetch', url, '--verbose', '--output', file], key);
   assert.equal(saved.channels.out, '');
   assert.equal(readFileSync(file, 'utf8'), normal.channels.out);

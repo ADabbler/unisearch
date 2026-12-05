@@ -505,7 +505,10 @@ export function extractResult(
   );
 }
 
-export function httpError(status: number): {
+export function httpError(
+  status: number,
+  operation?: TavilyOperation,
+): {
   code: AppError['code'];
   key: MessageKey;
   retry: boolean;
@@ -519,7 +522,11 @@ export function httpError(status: number): {
   if (status === 408 || status === 504)
     return { code: 'TIMEOUT', key: 'requestTimeout', retry: true };
   if (status === 429) return { code: 'RATE_LIMITED', key: 'tavilyRate', retry: true };
-  return { code: 'UPSTREAM_ERROR', key: 'tavilyUpstream', retry: [500, 502, 503].includes(status) };
+  return {
+    code: 'UPSTREAM_ERROR',
+    key: 'tavilyUpstream',
+    retry: (status === 434 && operation === 'search') || [500, 502, 503].includes(status),
+  };
 }
 async function requestJson<T extends JsonObject>(
   request: TavilyRequest,
@@ -532,6 +539,7 @@ async function requestJson<T extends JsonObject>(
   try {
     let response: Response;
     let bytes: ArrayBuffer;
+    let mapped: ReturnType<typeof httpError> | undefined;
     try {
       response = await transport(request.url, {
         method: 'POST',
@@ -545,16 +553,17 @@ async function requestJson<T extends JsonObject>(
         redirect: 'manual',
       });
       context.httpStatus = response.status;
-      context.retryAllowed = response.status === 200 || httpError(response.status).retry;
+      if (response.status !== 200) mapped = httpError(response.status, request.operation);
+      context.retryAllowed = mapped?.retry ?? true;
       const id = response.headers.get('x-request-id');
       if (id) context.requestId = safe(id);
       bytes = await response.arrayBuffer();
     } catch (error) {
       if (context.signal.aborted) throw error;
-      const mapped = transportError(error, context, 'tavily', 'tavilyNetwork', safe);
-      if (!mapped) throw error;
-      context.retryAllowed = mapped.retry;
-      return { outcome: failure(mapped.error, language), retry: mapped.retry };
+      const network = transportError(error, context, 'tavily', 'tavilyNetwork', safe);
+      if (!network) throw error;
+      context.retryAllowed = network.retry;
+      return { outcome: failure(network.error, language), retry: network.retry };
     }
     let body: unknown;
     let invalidBody = false;
@@ -572,7 +581,7 @@ async function requestJson<T extends JsonObject>(
       if (typeof body.request_id !== 'string') invalidBody = true;
       else context.requestId = safe(body.request_id);
     }
-    if (response.status === 200) {
+    if (!mapped) {
       if (invalidBody) throw responseError();
       const outcome = parse(body);
       if (outcome.result.error) context.retryAllowed = false;
@@ -618,7 +627,6 @@ async function requestJson<T extends JsonObject>(
       }
       if (failures.length) details.failures = failures;
     }
-    const mapped = httpError(response.status);
     if (
       request.operation === 'map' &&
       response.status === 403 &&

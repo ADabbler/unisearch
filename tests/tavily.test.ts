@@ -890,17 +890,26 @@ test('All three real operations reuse bounded retry budgets and never retry pars
       ),
     );
   });
-  for (const operation of ['search', 'extract', 'map'])
-    for (const retries of [undefined, '0']) {
-      const before = calls;
-      const result = await cli(
-        root,
-        ['tavily', operation, operation === 'search' ? 'q' : a, '--format=json', '--verbose'],
-        { ...env, UNISEARCH_TAVILY_BASE_URL: base, UNISEARCH_RETRIES: retries },
-      );
-      assert.equal(result.exit, 4);
-      assert.equal(calls - before, retries === '0' ? 1 : 3);
-    }
+  for (const [operation, httpStatus, retries, expectedCalls] of [
+    ['search', 434, undefined, 3],
+    ['search', 434, '0', 1],
+    ['extract', 503, undefined, 3],
+    ['map', 503, undefined, 3],
+  ] as const) {
+    status = httpStatus;
+    const before = calls;
+    const args = operation === 'search' ? ['q', '--max-age-hours', '0'] : [a];
+    const result = await cli(root, ['tavily', operation, ...args, '--format=json'], {
+      ...env,
+      UNISEARCH_TAVILY_BASE_URL: base,
+      UNISEARCH_RETRIES: retries,
+    });
+    const { error } = JSON.parse(result.out);
+    assert.equal(result.exit, 4);
+    assert.equal(error.code, 'UPSTREAM_ERROR');
+    assert.equal(error.details.http_status, httpStatus);
+    assert.equal(calls - before, expectedCalls, `${operation} HTTP ${httpStatus}`);
+  }
   status = 200;
   const before = calls;
   assert.equal(

@@ -156,21 +156,19 @@ export function toolResult(
   let unavailable: AppError | undefined;
   if (request.operation === 'fetch') {
     const page: FetchData['results'][number] = { url: request.target };
-    // The reference Reader returns a plain MCP text block. Structured envelopes are
-    // retained until their body path is established; never treat JSON as page text.
-    if (content.text !== undefined) {
-      let json = false;
+    // A single Reader text block can carry annotations. Keep structured envelopes
+    // separate from page text until their body path is established.
+    const block = content.content?.length === 1 ? content.content[0] : undefined;
+    const body = content.text ?? (block?.type === 'text' ? (block.text as string) : undefined);
+    if (body?.trim()) {
       try {
-        JSON.parse(content.text);
-        json = true;
+        JSON.parse(body);
+        if (!block) content.content = [{ type: 'text', text: body }];
       } catch {
-        /* Plain page text. */
+        page.text = body;
       }
-      if (!json && content.text.trim()) {
-        page.text = content.text;
-      } else if (content.text.trim()) content.content = [{ type: 'text', text: content.text }];
-      delete content.text;
     }
+    delete content.text;
     data = { provider: 'zhipu-mcp', results: [page], ...content };
     if (!page.text)
       unavailable = new AppError('CONTENT_UNAVAILABLE', 'zhipuMcpNoPage', {

@@ -3,7 +3,7 @@ import { colon, text } from '../i18n/messages.js';
 import { sourceLabel } from '../i18n/providers.js';
 import type { Language } from '../i18n/messages.js';
 import type { JsonObject } from '../result.js';
-import type { Data, Operation, ToolContent } from '../providers/zhipu-mcp.js';
+import type { Data, Operation } from '../providers/zhipu-mcp.js';
 import {
   blockField,
   fenced,
@@ -19,15 +19,17 @@ export function renderBlocks(
   blocks: JsonObject[],
   language: Language,
   operation?: Operation,
+  pageText?: string,
 ): string {
   const sections: string[] = [];
   const sep = colon(language);
   for (const block of blocks) {
     const rest = { ...block };
     if (block.type === 'text' && typeof block.text === 'string') {
-      sections.push(
-        fenced(block.text, operation === 'tree' || operation === 'read-file' ? 'text' : ''),
-      );
+      if (block.text !== pageText)
+        sections.push(
+          fenced(block.text, operation === 'tree' || operation === 'read-file' ? 'text' : ''),
+        );
       delete rest.type;
       delete rest.text;
     } else if (block.type === 'resource_link' && typeof block.uri === 'string') {
@@ -66,7 +68,7 @@ export function renderBlocks(
   return sections.join('\n\n');
 }
 
-function renderToolContent(data: ToolContent, language: Language, operation?: Operation): string[] {
+function renderToolContent(data: Data, language: Language, operation?: Operation): string[] {
   const sections: string[] = [];
   if (data.text !== undefined) {
     if (data.text === '')
@@ -78,8 +80,11 @@ function renderToolContent(data: ToolContent, language: Language, operation?: Op
         fenced(data.text, operation === 'tree' || operation === 'read-file' ? 'text' : ''),
       );
   }
-  if (data.content?.length) sections.push(renderBlocks(data.content, language, operation));
-  else if (data.content && !data.structured_content) sections.push(text(language, 'zhipuMcpEmpty'));
+  if (data.content?.length) {
+    const pageText = 'results' in data ? data.results[0]?.text : undefined;
+    sections.push(renderBlocks(data.content, language, operation, pageText));
+  } else if (data.content && !data.structured_content)
+    sections.push(text(language, 'zhipuMcpEmpty'));
   if (data.structured_content !== undefined)
     sections.push(blockField(language, 'zhipuMcpStructured', jsonBlock(data.structured_content)));
   if (data.metadata !== undefined)

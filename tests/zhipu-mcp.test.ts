@@ -284,6 +284,15 @@ test('Zhipu MCP empty results, file links and Reader unknown envelopes never man
     provider: 'zhipu-mcp',
     results: [{ url: pageUrl, text: pageText }],
   });
+  const annotated = { type: 'text', text: pageText, annotations: { audience: ['user'] } };
+  f.result({ content: [annotated] });
+  const reader = await f.run(['zhipu-mcp', 'fetch', pageUrl, '--format=json']);
+  assert.equal(reader.exit, 0);
+  assert.equal(reader.json().data.results[0].text, pageText);
+  assert.deepEqual(reader.json().data.content, [annotated]);
+  const markdown = renderMcp(reader.json().data, 'en', 'fetch');
+  assert.equal(markdown.split(pageText.trim()).length - 1, 1);
+  assert.ok(markdown.includes('"audience"'));
 });
 
 test('Zhipu MCP malformed blocks retain independent evidence and isError preserves diagnostics once', async (t) => {

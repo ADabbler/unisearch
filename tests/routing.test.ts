@@ -272,24 +272,29 @@ test('Invalid or empty classification fails without starting searches', async ()
   }
 });
 
-test('Classifier HTTP failures retain redacted diagnostics', async () => {
-  const record: JsonObject = {};
-  const result = await combinedSearch(
-    prepareCombinedSearch('q', {}, config(), {}, 'en'),
-    signal(),
-    'en',
-    record,
-    {
-      transport: async () =>
-        Response.json(
+test('Classifier HTTP failures retain status classification and redacted diagnostics', async () => {
+  const plan = prepareCombinedSearch('q', {}, config(), {}, 'en');
+  for (const [status, code, exit] of [
+    [401, 'AUTHENTICATION_ERROR', 3],
+    [413, 'INVALID_ARGUMENT', 2],
+  ] as const) {
+    const record: JsonObject = {};
+    let calls = 0;
+    const result = await combinedSearch(plan, signal(), 'en', record, {
+      transport: async () => {
+        calls++;
+        return Response.json(
           { error: { message: 'bad classifier-secret exa-secret' } },
-          { status: 401, headers: { 'x-request-id': 'classifier-secret' } },
-        ),
-    },
-  );
-  assert.equal(result.exitCode, 3);
-  assert.equal(result.result.error?.code, 'AUTHENTICATION_ERROR');
-  assert.doesNotMatch(JSON.stringify([result, record]), /classifier-secret|exa-secret/);
+          { status, headers: { 'x-request-id': 'classifier-secret' } },
+        );
+      },
+    });
+    assert.equal(result.exitCode, exit);
+    assert.equal(result.result.error?.code, code);
+    assert.equal(result.result.error.details?.http_status, status);
+    assert.equal(calls, 1);
+    assert.doesNotMatch(JSON.stringify([result, record]), /classifier-secret|exa-secret/);
+  }
 });
 
 test('Automatically selected model uses saved settings and Exa failures retain their data', async () => {
@@ -593,7 +598,7 @@ test('Classification consumes the original deadline and retries reuse the same b
       clock,
       transport: async () => {
         calls++;
-        if (calls === 1) return Response.json({}, { status: 429, headers: { 'retry-after': '1' } });
+        if (calls === 1) return Response.json({}, { status: 529, headers: { 'retry-after': '1' } });
         if (calls === 2) {
           now += 500;
           return Response.json(classified([0.9, 0.1], '1_source'));

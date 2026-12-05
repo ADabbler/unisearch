@@ -177,7 +177,8 @@ async function requestClassification<T extends JsonValue>(
       redirect: 'manual',
     });
     context.httpStatus = response.status;
-    context.retryAllowed = response.ok || [408, 429, 500, 502, 503, 504].includes(response.status);
+    context.retryAllowed =
+      response.ok || [408, 429, 500, 502, 503, 504, 529].includes(response.status);
     const id = response.headers.get('x-request-id');
     if (id?.trim()) context.requestId = safe(id);
     bytes = await response.arrayBuffer();
@@ -201,6 +202,7 @@ async function requestClassification<T extends JsonValue>(
       402: 'QUOTA_EXCEEDED',
       403: 'ACCESS_DENIED',
       408: 'TIMEOUT',
+      413: 'INVALID_ARGUMENT',
       422: 'INVALID_ARGUMENT',
       429: 'RATE_LIMITED',
       504: 'TIMEOUT',

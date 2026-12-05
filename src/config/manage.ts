@@ -72,7 +72,26 @@ export interface Mutation {
   data: JsonObject;
 }
 
-export function validateConfigChanges(values: ConfigDocument['values'], keys: string[]): void {
+const constrainedVariants = fields.filter(({ variants }) =>
+  Object.values(variants?.cases ?? {}).some(({ choices }) => choices !== undefined),
+);
+
+export function validateConfigChanges(
+  before: ConfigDocument['values'],
+  values: ConfigDocument['values'],
+  keys: string[],
+): void {
+  for (const variant of constrainedVariants) {
+    const resolved = resolveField(values, {}, variant);
+    const problem = resolved.problems.find((item) => item.field === variant.path);
+    if (!problem) continue;
+    const original = resolveField(before, {}, variant);
+    if (!isDeepStrictEqual(original.field.choices, resolved.field.choices))
+      throw new AppError('INVALID_ARGUMENT', problem.message, {
+        field: variant.path,
+        reason: problem.code,
+      });
+  }
   const identity = keys.find((key) =>
     [
       'providers.model.model.id',
@@ -98,7 +117,15 @@ export function prepareMutation(
   input?: string,
 ): Mutation {
   const setting = input !== undefined;
-  const field = setting ? fieldAt(key) : undefined;
+  let field = setting ? fieldAt(key) : undefined;
+  if (field && constrainedVariants.includes(field)) {
+    const resolved = resolveField(document.values, {}, field);
+    assertValid(
+      resolved.problems.filter((problem) => problem.field !== key),
+      language,
+    );
+    field = resolved.field;
+  }
   const value = field ? parseInput(field, input!) : undefined;
   const known = knownPath(key);
   const previous = valueAt(document.values, key);
@@ -128,7 +155,7 @@ export function prepareMutation(
       }
     }
   }
-  if (setting) validateConfigChanges(values, [key]);
+  if (setting || changed) validateConfigChanges(document.values, values, setting ? [key] : []);
   const data: JsonObject = {
     ...(known ? { key } : {}),
     ...(field ? { value: redact(field, value!) } : {}),

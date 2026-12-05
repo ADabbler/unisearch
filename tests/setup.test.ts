@@ -819,6 +819,47 @@ test('XAI setup saves the official URL and tools and retains model, effort and c
   });
 });
 
+test('Setup reports an incompatible saved engine without losing earlier edits', async (t) => {
+  const root = temporary(t);
+  const path = join(root, 'config.json');
+  const original = { providers: { zhipu: { search: { engine: 'search_pro' } } } };
+  await fs.writeFile(path, JSON.stringify(original));
+  const draft = new SetupDraft(
+    { path, source: 'default', exists: true, values: original },
+    context(root),
+    'zh',
+  );
+  const navigate = navigateSetup('language', 'en', 'services', 'review', 'save');
+  const prompts: Prompts = {
+    async select(message, choices, initial, _language, options) {
+      const section = navigate(message, choices);
+      if (section) return section;
+      if (choices.some((choice) => choice.value === 'zai')) {
+        assert.equal(initial, 'bigmodel');
+        assert.match(options!.validate!('zai')!, /providers\.zhipu\.search\.engine/);
+        assert.equal(options!.validate!(initial), undefined);
+      }
+      return initial;
+    },
+    async multi() {
+      return ['zhipu'];
+    },
+    async input() {
+      return '';
+    },
+  };
+  await promptSetup(
+    draft,
+    prompts,
+    setupPreviewLines,
+    () => {},
+    () => {},
+  );
+  assert.deepEqual(draft.changes(), [{ key: 'language', value: 'en' }]);
+  assert.equal((await applySetup(draft, path, new AbortController().signal)).exitCode, 0);
+  assert.deepEqual(JSON.parse(await fs.readFile(path, 'utf8')), { ...original, language: 'en' });
+});
+
 test('Setup credential previews mask valid keys and hide invalid values', (t) => {
   const root = temporary(t);
   for (const [key, mask] of [

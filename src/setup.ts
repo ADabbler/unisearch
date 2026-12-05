@@ -193,6 +193,7 @@ export class SetupDraft {
     }
     const values = mergeEdits(current, edits);
     validateConfigChanges(
+      current.values,
       values,
       edits.map(({ key }) => key),
     );
@@ -208,7 +209,7 @@ export class SetupDraft {
   rebase(current: ConfigDocument, edits: SetupEdit[]): void {
     const values = mergeEdits(current, edits);
     const editedKeys = new Set(edits.map(({ key }) => key));
-    validateConfigChanges(values, [...editedKeys]);
+    validateConfigChanges(current.values, values, [...editedKeys]);
     const previousEdits = this.editedValues();
     const languageChanged = previousEdits.some(
       ({ key, value }) => key === 'language' && value !== values.language,
@@ -322,26 +323,29 @@ async function reviewSetupConflicts(draft: SetupDraft, prompts: Prompts, nextPag
   }
 }
 
+function settingProblem(draft: SetupDraft, key: string, input: string): string | undefined {
+  try {
+    prepareMutation(
+      { ...draft.document, values: draft.values },
+      draft.context.env,
+      draft.language,
+      key,
+      input,
+    );
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    const { message, details } = error.public(draft.language);
+    const field = details?.field;
+    return field && field !== key ? `${field}${colon(draft.language)}${message}` : message;
+  }
+}
+
 function promptSetting(draft: SetupDraft, prompts: Prompts, key: string, message: string) {
   const field = fieldAt(key);
   return prompts.input(
     message,
     field.kind === 'credential',
-    (input) => {
-      if (input === '') return;
-      try {
-        prepareMutation(
-          { ...draft.document, values: draft.values },
-          draft.context.env,
-          draft.language,
-          key,
-          input,
-        );
-      } catch (error) {
-        if (error instanceof AppError) return error.public(draft.language).message;
-        throw error;
-      }
-    },
+    (input) => (input === '' ? undefined : settingProblem(draft, key, input)),
     draft.language,
     previewValue(field, draft.current(key).value),
   );
@@ -412,6 +416,12 @@ async function promptServices(draft: SetupDraft, prompts: Prompts): Promise<void
           })),
           resolved.value === undefined ? '' : String(resolved.value),
           language,
+          {
+            validate: (value) =>
+              value === undefined || value === resolved.value
+                ? undefined
+                : settingProblem(draft, key, value),
+          },
         );
         if (input === resolved.value) continue;
       } else {

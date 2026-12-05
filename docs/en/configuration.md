@@ -307,7 +307,7 @@ Unified fetch uses Firecrawl's scrape operation.
 - `search.engine` accepts `search_std`, `search_pro`, `search_pro_sogou`, or `search_pro_quark` on BigModel, and only `search-prime` on Z.AI.
 - `search.limit` on Sogou accepts only `10`, `20`, `30`, `40`, or `50`. Do not set this field or `--limit` with Quark, or with Sogou when both domain and time filters are used; if it is saved, remove it with `unisearch config unset providers.zhipu.search.limit`.
 
-After switching platforms, check any manually set `base_url` and `search.engine` values; they do not change automatically.
+When switching platforms or engines, UniSearch checks `search.engine` and `search.limit` using the configuration file and the defaults listed above. If a field is incompatible with the new choice, set a compatible value or clear the field with `config unset` before switching. Use a custom `base_url` that matches the selected platform.
 
 ### Zhipu MCP
 

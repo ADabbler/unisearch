@@ -1128,12 +1128,12 @@ const messages = {
   ],
   zhipuLimit: ['智谱数量必须是 1–50 的整数', 'Zhipu limit must be an integer from 1 to 50'],
   zhipuSogouLimit: [
-    '搜狗数量必须是 10、20、30、40 或 50',
-    'Sogou limit must be 10, 20, 30, 40, or 50',
+    '搜狗搜索引擎的结果数量须为 10、20、30、40 或 50',
+    'The result limit for the Sogou search engine must be 10, 20, 30, 40, or 50',
   ],
   zhipuCountUnsupported: [
-    '夸克不支持数量设置；请清除显式数量',
-    'Quark does not support a count; remove the explicit limit',
+    '夸克搜索引擎不支持设置结果数量，请清除数量配置或移除 --limit 参数',
+    'The Quark search engine does not support setting a result limit. Clear the configured limit or remove the --limit option',
   ],
   zhipuContentSize: ['摘要长度必须是 medium 或 high', 'Content size must be medium or high'],
   zhipuContentUnsupported: ['国际平台不支持摘要长度设置', 'Z.AI does not support content size'],

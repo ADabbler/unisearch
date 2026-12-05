@@ -395,6 +395,42 @@ test('Environment override confirmations report saved facts and invalid effectiv
   assert.deepEqual(f.saved(), {});
 });
 
+test('Configuration writes validate Zhipu search settings against the resulting file', async (t) => {
+  const f = fixture(t);
+  const platform = 'providers.zhipu.platform';
+  const engine = 'providers.zhipu.search.engine';
+  const limit = 'providers.zhipu.search.limit';
+  const zai = { UNISEARCH_ZHIPU_PLATFORM: 'zai' };
+  async function rejectWrite(args: string[], field: string, env: NodeJS.ProcessEnv = {}) {
+    const before = readFileSync(f.path);
+    const result = await f.run(['config', ...args], env);
+    assert.equal(result.exit, 2, args.join(' '));
+    assert.equal(result.out, '');
+    assert.ok(result.err.includes(field), result.err);
+    assert.deepEqual(readFileSync(f.path), before);
+  }
+
+  f.save({ providers: { zhipu: { search: { engine: 'search_std', limit: 7 } } } });
+  await rejectWrite(['set', engine, 'search_pro_sogou'], limit);
+  assert.equal((await f.run(['config', 'unset', limit])).exit, 0);
+  assert.equal((await f.run(['config', 'set', engine, 'search_pro_sogou'])).exit, 0);
+  assert.equal((await f.json(['config', 'get', limit])).body.data.value, 10);
+  await rejectWrite(['set', limit, '7'], limit);
+
+  f.save({});
+  await rejectWrite(['set', engine, 'search-prime'], engine, zai);
+  assert.equal((await f.run(['config', 'set', engine, 'search_std'], zai)).exit, 0);
+  assert.equal(f.saved().providers.zhipu.search.engine, 'search_std');
+  await rejectWrite(['set', platform, 'zai'], engine);
+  assert.equal((await f.run(['config', 'unset', engine])).exit, 0);
+  assert.equal((await f.run(['config', 'set', platform, 'zai'])).exit, 0);
+  assert.equal((await f.json(['config', 'get', engine])).body.data.value, 'search-prime');
+  assert.equal((await f.run(['config', 'set', engine, 'search-prime'])).exit, 0);
+  await rejectWrite(['unset', platform], engine);
+  assert.equal((await f.run(['config', 'unset', engine])).exit, 0);
+  assert.equal((await f.run(['config', 'unset', platform])).exit, 0);
+});
+
 test('Default and explicitly missing configurations retain distinct read and create behavior', async (t) => {
   const f = fixture(t);
   const explicit = join(f.root, 'private', 'nested', 'config.json');

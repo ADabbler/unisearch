@@ -307,7 +307,7 @@ setup 的 xAI 快捷项会自动填写地址、Responses 协议及 `web_search`�
 - `search.engine`：BigModel 可选 `search_std`、`search_pro`、`search_pro_sogou` 和 `search_pro_quark`；Z.AI 仅有 `search-prime`。
 - `search.limit`：搜狗仅支持 `10`、`20`、`30`、`40`、`50`。使用夸克，或使用搜狗且同时按域名和时间过滤时，不能指定该字段或 `--limit`；已保存时运行 `unisearch config unset providers.zhipu.search.limit` 删除。
 
-切换平台后，检查已手动设置的 `base_url` 和 `search.engine`，它们不会自动更换。
+切换平台或引擎时，按配置文件和上表默认值检查 `search.engine` 和 `search.limit` 的兼容性。若有冲突，先改为兼容值，或用 `config unset` 清除冲突字段，再切换。自定义 `base_url` 应与所选平台匹配。
 
 ### 智谱 MCP
 

@@ -164,11 +164,12 @@ export function prepareSearch(
   ] as const) {
     const input = options[key];
     if (input === undefined) continue;
-    const domains = input.split(',');
+    const domains = input.split(',').map((domain) => domain.trim().toLowerCase());
     if (
       domains.some(
         (domain) =>
-          !/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(
+          domain.length > 253 ||
+          !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/.test(
             domain,
           ),
       )

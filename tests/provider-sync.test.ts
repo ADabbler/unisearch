@@ -254,11 +254,12 @@ test('Exa notices survive aggregation; relaxed restrictions fail once and unknow
 test('Firecrawl accepts research/pdf and host filters while preserving category and description', () => {
   const prepare = (options: firecrawl.SearchOptions) =>
     firecrawl.prepareSearch('q', options, {}, env, 'en');
-  assert.deepEqual(
-    prepare({ categories: 'research,pdf', includeDomains: 'example.org,docs.example.org' }).body
-      .categories,
-    ['research', 'pdf'],
-  );
+  const { categories, includeDomains } = prepare({
+    categories: 'research,pdf',
+    includeDomains: 'example.org, Docs.Example.org ',
+  }).body;
+  assert.deepEqual(categories, ['research', 'pdf']);
+  assert.deepEqual(includeDomains, ['example.org', 'docs.example.org']);
   assert.deepEqual(prepare({ excludeDomains: 'example.org' }).body.excludeDomains, ['example.org']);
   for (const options of [
     { categories: 'gov,research' },

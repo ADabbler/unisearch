@@ -20,6 +20,7 @@ import { createCli } from '../src/cli/program.js';
 import { fields, fieldAt } from '../src/config/fields.js';
 import { selectConfigPath } from '../src/config/path.js';
 import { resolveField } from '../src/config/resolve.js';
+import { updateConfig } from '../src/config/write.js';
 import { capture, context, temporary } from './helpers.js';
 
 function fixture(t: TestContext) {
@@ -812,15 +813,17 @@ fs.open = async (path, ...args) => {
 test('Lock timeout and cancellation leave the other process lock and saved configuration intact', async (t) => {
   const f = fixture(t);
   f.save({});
-  const lock = f.path + '.lock';
+  const path = await fs.realpath(f.path);
+  const lock = path + '.lock';
   writeFileSync(lock, '');
   let now = 0;
   t.mock.method(performance, 'now', () => (now += 6000));
-  const timedOut = await f.run(['config', 'set', 'execution.retries', '2']);
-  assert.equal(timedOut.exit, 5);
-  assert.equal(timedOut.out, '');
-  assert.ok(timedOut.err.includes(f.path));
-  assert.ok(timedOut.err.includes(lock));
+  const timedOut = await updateConfig({ path, source: 'environment' }, false, 'en', () =>
+    assert.fail('A writer must acquire the lock before preparing a mutation'),
+  );
+  assert.equal(timedOut.exitCode, 5);
+  assert.equal(timedOut.result.error?.code, 'FILE_IO_ERROR');
+  assert.deepEqual(timedOut.result.error.details, { path, lock_path: lock });
   t.mock.restoreAll();
 
   const open = fs.open;

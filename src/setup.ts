@@ -15,15 +15,18 @@ import type { Mutation } from './config/manage.js';
 import type { ConfigDocument } from './config/read.js';
 import type { ConfigContext } from './config/path.js';
 import { resolveField } from './config/resolve.js';
+import { localStatus } from './config/status.js';
+import type { State } from './config/status.js';
 import { saveConfig } from './config/write.js';
 import { AppError, failure, publicError } from './errors.js';
 import { colon, text } from './i18n/messages.js';
 import type { Language, MessageKey } from './i18n/messages.js';
 import { providerName, operationName } from './i18n/providers.js';
-import type { Choice, Prompts } from './cli/prompts.js';
+import type { Choice, ChoiceStatus, Prompts } from './cli/prompts.js';
 import { PromptBack, selectSkillTargets } from './cli/prompts.js';
+import { skillCheckStatus } from './output/skills.js';
 import { operations } from './providers/operations.js';
-import { targetPaths } from './skills/targets.js';
+import { skillTargets, targetPaths } from './skills/targets.js';
 import type { SkillTarget, TargetPath } from './skills/targets.js';
 import { manageSkills } from './skills/manage.js';
 import { success } from './result.js';
@@ -50,8 +53,21 @@ const choiceLabels: Record<string, string> = {
   bigmodel: 'BigModel',
   zai: 'Z.AI',
 };
+const languageLabels: Record<Language, string> = { zh: '中文', en: 'English' };
+type StatusLabel = readonly [symbol: string, label: MessageKey, color?: ChoiceStatus['color']];
+const serviceStatusLabels: Record<State | 'partial', StatusLabel> = {
+  ready: ['✓', 'ready', 'green'],
+  partial: ['◐', 'setupServicePartial', 'yellow'],
+  missing: ['–', 'setupServiceMissing'],
+  disabled: ['×', 'disabled'],
+  invalid: ['!', 'setupServiceInvalid', 'red'],
+};
 const xaiBaseUrl = 'https://api.x.ai/v1';
 const xaiTools = ['web_search', 'x_search'];
+
+function choiceStatus([symbol, label, color]: StatusLabel, language: Language): ChoiceStatus {
+  return { label: `${symbol} ${text(language, label)}`, color };
+}
 
 function serviceName(provider: Provider, language: Language): string {
   if (provider === 'model') return language === 'zh' ? '模型搜索' : 'Model search';
@@ -217,10 +233,17 @@ function promptSetting(draft: SetupDraft, prompts: Prompts, key: string, message
 async function promptServices(draft: SetupDraft, prompts: Prompts): Promise<void> {
   const { language } = draft;
   const zh = language === 'zh';
+  const { services } = localStatus(draft.values, draft.context.env, language, operations);
   const selected = await prompts.multi(
     text(language, 'setupSelectServices'),
     providers.map((provider) => {
-      const choice = { value: provider, label: serviceName(provider, language) };
+      const service = services.find((item) => item.provider === provider)!;
+      const state = service.state === 'ready' && service.operations ? 'partial' : service.state;
+      const choice = {
+        value: provider,
+        label: serviceName(provider, language),
+        status: choiceStatus(serviceStatusLabels[state], language),
+      };
       if (provider === 'model') return choice;
       const providerOperations = operations.filter((operation) => operation.provider === provider);
       if (provider === 'jina') {
@@ -230,7 +253,7 @@ async function promptServices(draft: SetupDraft, prompts: Prompts): Promise<void
       return {
         ...choice,
         description: providerOperations
-          .map((operation) => operationName(operation.operation, language, provider))
+          .map(({ operation }) => operationName(operation, language, provider))
           .join(zh ? '、' : ', '),
       };
     }),
@@ -437,12 +460,32 @@ async function promptSearch(
   }
 }
 
+async function promptSkills(draft: SetupDraft, prompts: Prompts, signal?: AbortSignal) {
+  const { language } = draft;
+  const targets = targetPaths(
+    skillTargets.map(([target]) => target),
+    draft.context,
+  );
+  const { result } = await manageSkills('status', targets, language, signal);
+  checkCancellation(signal);
+  if (result.error?.code === 'INTERNAL_ERROR')
+    throw new AppError('INTERNAL_ERROR', 'internal', result.error.details);
+  const statuses = new Map(
+    result.data!.targets.map(({ target, state }) => [
+      target,
+      skillCheckStatus(state, language, 'skillTargetInstalled'),
+    ]),
+  );
+  draft.skills = await selectSkillTargets(prompts, language, 'install', draft.skills, statuses);
+}
+
 export async function promptSetup(
   draft: SetupDraft,
   prompts: Prompts,
   preview: (draft: SetupDraft) => string[] | Promise<string[]>,
   setLanguage: (language: Language) => void,
   nextPage: () => void,
+  { signal }: { signal?: AbortSignal } = {},
 ): Promise<void> {
   let section = 'services';
   while (true) {
@@ -469,19 +512,15 @@ export async function promptSetup(
       if (section === 'search') await promptSearch(draft, prompts, nextPage);
       if (section === 'language') {
         draft.language = (await prompts.select(
-          text(language, 'setupLanguage'),
-          [
-            { value: 'zh', label: '中文' },
-            { value: 'en', label: 'English' },
-          ],
+          text(language, 'setupLanguageTitle').replace('{language}', languageLabels[language]),
+          Object.entries(languageLabels).map(([value, label]) => ({ value, label })),
           language,
           language,
         )) as Language;
         draft.set('language', draft.language);
         setLanguage(draft.language);
       }
-      if (section === 'skills')
-        draft.skills = await selectSkillTargets(prompts, language, 'install', draft.skills);
+      if (section === 'skills') await promptSkills(draft, prompts, signal);
       if (section === 'review') {
         const details = await preview(draft);
         const decision = await prompts.select(

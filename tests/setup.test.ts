@@ -25,8 +25,7 @@ const isSearchSourcesPrompt = (message: string) =>
 const escape = Symbol('Escape');
 function navigateSetup(...steps: (string | typeof escape)[]) {
   return (message: string, choices: Choice[]) => {
-    const menus = ['setupTitle', 'setupSearch', 'setupReview', 'setupLanguage'] as const;
-    if (!menus.some((key) => message === text('en', key) || message === text('zh', key))) return;
+    if (!choices.some(({ value }) => ['review', 'sources', 'save', 'zh'].includes(value))) return;
     const next = steps.shift();
     if (next === escape) throw new PromptBack();
     assert.ok(
@@ -103,13 +102,15 @@ test('Setup saved configuration and Codex Skill are usable by new CLI processes'
       assert.ok(choices.some((choice) => choice.value === 'custom'));
       return 'custom';
     },
-    async multi(message, _choices, initial, _language, validate) {
+    async multi(message, choices, initial, _language, validate) {
       if (isSearchSourcesPrompt(message)) {
         assert.deepEqual(initial, ['model']);
         assert.equal(validate!([]), text('en', 'setupSearchSourcesRequired'));
         return ['exa'];
       }
-      return multiple.shift()!;
+      const selected = multiple.shift()!;
+      assert.ok(choices.find(({ value }) => value === selected[0])?.status);
+      return selected;
     },
     async input(_message, secret, validate) {
       const value = secret ? 'fixture-setup-key' : base;

@@ -18,7 +18,7 @@ function stateLabel(state: string, language: Language): string {
     missing: 'doctorMissing',
     invalid: 'invalid',
     passed: 'doctorPassed',
-    failed: 'doctorFailed',
+    failed: 'checkFailed',
     not_started: 'doctorNotStarted',
   };
   return text(language, labels[state]);

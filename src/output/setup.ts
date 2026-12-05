@@ -48,7 +48,7 @@ export function renderSetup(result: Result<SetupData>, language: Language): stri
       ['installed', 'updated', 'unchanged'].includes(target.state),
     );
     if (!cancelled && installed) skills = text(language, 'setupSkillsInstalled');
-    else skills = renderSkills({ targets }, language, !cancelled);
+    else skills = renderSkills({ targets }, language, { showPaths: !cancelled });
   }
   const configuration = data ? states[String(data.config.state)] : '';
   const issues = error ? errorText(error, language).split('\n') : [];

@@ -11,15 +11,22 @@ import type { Prompt, State } from '@clack/core';
 import { clearScreenDown, cursorTo, moveCursor } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { styleText } from 'node:util';
+import stringWidth from 'fast-string-width';
 import { AppError } from '../errors.js';
 import type { Language } from '../i18n/messages.js';
 import { text } from '../i18n/messages.js';
 import { skillTargets } from '../skills/targets.js';
 import type { SkillTarget } from '../skills/targets.js';
 
+export interface ChoiceStatus {
+  label: string;
+  color?: 'green' | 'yellow' | 'red';
+}
+
 export interface Choice {
   value: string;
   label: string;
+  status?: ChoiceStatus;
   description?: string;
   action?: boolean;
 }
@@ -128,6 +135,10 @@ function choiceLines(
   rowPadding: number,
   separateBefore?: string,
 ): string[] {
+  const statusWidth = choices.reduce(
+    (width, { status }) => (status ? Math.max(width, stringWidth(status.label)) : width),
+    0,
+  );
   return clack.limitOptions({
     output,
     options: choices,
@@ -149,8 +160,16 @@ function choiceLines(
         line = `[ ${label} ]`;
       } else {
         const mark = styleText(color, symbol);
-        const label = choice.description ? `${choice.label}: ${choice.description}` : choice.label;
-        line = `${mark} ${active ? label : styleText('dim', label)}`;
+        const name = choice.description ? `${choice.label}: ${choice.description}` : choice.label;
+        let label = active ? name : styleText('dim', name);
+        if (choice.status) {
+          const { label: status, color: statusColor } = choice.status;
+          const tag = `[${status}]`;
+          const badge = statusColor ? styleText(statusColor, tag, { stream: output }) : tag;
+          const padding = ' '.repeat(statusWidth - stringWidth(status) + 1);
+          label = `${badge}${padding}${label}`;
+        }
+        line = `${mark} ${label}`;
       }
       return choice.value === separateBefore ? `\n${line}` : line;
     },
@@ -404,10 +423,11 @@ export async function selectSkillTargets(
   language: Language,
   action: keyof typeof skillTargetTitles,
   initial: SkillTarget[] = [],
+  statuses?: ReadonlyMap<SkillTarget, ChoiceStatus>,
 ): Promise<SkillTarget[]> {
   return (await prompts.multi(
     text(language, skillTargetTitles[action]),
-    skillTargets.map(([value, label]) => ({ value, label })),
+    skillTargets.map(([value, label]) => ({ value, label, status: statuses?.get(value) })),
     initial,
     language,
   )) as SkillTarget[];

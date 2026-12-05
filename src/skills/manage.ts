@@ -11,7 +11,17 @@ import type { TargetPath } from './targets.js';
 
 export const skillSource = join(dirname(findPackageJSON(import.meta.url)!), 'skills', 'unisearch');
 export type SkillAction = 'install' | 'update' | 'status' | 'remove';
-export type TargetResult = JsonObject & TargetPath & { state: string };
+type SkillTargetState =
+  | 'absent'
+  | 'current'
+  | 'different'
+  | 'installed'
+  | 'updated'
+  | 'unchanged'
+  | 'removed'
+  | 'failed'
+  | 'not_started';
+export type TargetResult = JsonObject & TargetPath & { state: SkillTargetState };
 export type SkillsData = JsonObject & { targets: TargetResult[] };
 type Directory = { kind: 'directory'; children: Map<string, Node> };
 type Node = Directory | { kind: 'file'; bytes: Buffer } | { kind: 'link' };

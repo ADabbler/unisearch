@@ -24,7 +24,7 @@ export interface RenderOptions<T extends JsonValue> {
   language: Language;
   format: Format;
   verbose?: boolean;
-  textErrorPlacement?: 'before-data';
+  textErrorPlacement?: 'before-data' | 'after-data-with-gap';
   renderData?: RenderData<T>;
   renderText?: (result: Result<T>, language: Language) => string;
   execution?: ExecutionDetails;
@@ -250,10 +250,10 @@ function readable<T extends JsonValue>(
       `${label}${colon(options.language)}${errorText(result.error, options.language)}`,
       process.stderr.columns ?? 80,
     );
-    if (options.format === 'text' && hasData && options.textErrorPlacement === 'before-data')
-      content = `${renderedError}\n\n${content}`;
+    const placement = options.format === 'text' && hasData ? options.textErrorPlacement : undefined;
+    if (placement === 'before-data') content = `${renderedError}\n\n${content}`;
     else {
-      details.push(renderedError);
+      details.push(placement === 'after-data-with-gap' ? `\n${renderedError}` : renderedError);
       if (options.format === 'markdown' && !hasData)
         details.push(errorContent(result.error, options.language).join('\n\n'));
     }

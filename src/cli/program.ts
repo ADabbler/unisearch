@@ -431,6 +431,7 @@ export function createCli(version: string, options: CliOptions = {}) {
                 selectedLanguage = ui;
               },
               nextPage,
+              { signal: abort.signal },
             ),
           );
           path = await configWriteTarget(loaded.path);
@@ -508,7 +509,11 @@ export function createCli(version: string, options: CliOptions = {}) {
         if (action !== 'status') await preflightSkills(targets);
         await runOperation(
           () => manageSkills(action, targets, ui, abort.signal),
-          { renderData: (data, language) => renderSkills(data, language) },
+          {
+            renderData: (data, language) =>
+              renderSkills(data, language, { statusColumn: action === 'status' }),
+            textErrorPlacement: action === 'status' ? 'after-data-with-gap' : undefined,
+          },
           abort.signal,
         );
       } finally {

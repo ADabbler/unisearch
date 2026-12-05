@@ -78,14 +78,29 @@ test('Terminal choices place keys after the options and retain only the submitte
   const multi = f.prompts.multi(
     '服务',
     [
-      { value: 'a', label: '模型搜索' },
-      { value: 'b', label: 'Exa', description: '搜索、网页读取' },
+      {
+        value: 'a',
+        label: '模型搜索',
+        status: { label: '– 较长状态' },
+      },
+      {
+        value: 'b',
+        label: 'Exa',
+        status: { label: '✓ 状态', color: 'green' },
+        description: '搜索、网页读取',
+      },
     ],
     [],
     'zh',
   );
   const multiFrame = f.take().trimEnd().split('\n');
-  assert.ok(multiFrame.slice(0, -1).some((line) => line.includes('Exa')));
+  const model = multiFrame.find((line) => line.includes('模型搜索'))!;
+  const exa = multiFrame.find((line) => line.includes('Exa'))!;
+  assert.match(exa, /\[✓ [^\]]+\] +Exa: \S/);
+  assert.equal(
+    stringWidth(model.slice(0, model.indexOf('模型搜索'))),
+    stringWidth(exa.slice(0, exa.indexOf('Exa'))),
+  );
   assert.ok(multiFrame.at(-1)!.startsWith(`${clack.S_BAR_END}  `));
   f.input.write(' \x1b[B ');
   await setImmediate();

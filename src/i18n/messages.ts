@@ -1022,7 +1022,10 @@ const messages = {
     '正文起始字符位置须为非负整数',
     'Starting character position must be a nonnegative integer',
   ],
-  ctx7VersionInput: ['版本须为数字版本或 latest', 'Version must be a numeric version or latest'],
+  ctx7VersionInput: [
+    '文档版本须为版本号、带版本号的范围或 latest，如 15.4、^15.4.3、15.x',
+    'The documentation version must be a version number, a range containing a version number, or latest, e.g. 15.4, ^15.4.3, 15.x',
+  ],
   ctx7InputLimit: ['输入为空白或超过长度上限', 'Input is blank or exceeds the length limit'],
   ctx7OffsetConflict: ['--offset 不能与 --query 并用', '--offset cannot be combined with --query'],
   ctx7Input: [

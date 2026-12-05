@@ -219,11 +219,7 @@ export function prepareSearch(
   if (options.language !== undefined)
     url.searchParams.set('language', preference(options.language, '--language', 40));
   if (options.libraryVersion !== undefined) {
-    if (
-      !/^([Ll][Aa][Tt][Ee][Ss][Tt]|[Vv]?[0-9]+([._][0-9]+){0,2}([-+][a-zA-Z0-9.-]+)?)$/.test(
-        options.libraryVersion,
-      )
-    )
+    if (!/^(latest|(?:.*[^a-z0-9._])?v?[0-9].*)$/i.test(options.libraryVersion))
       throw new AppError('INVALID_ARGUMENT', 'ctx7VersionInput');
     url.searchParams.set('version', options.libraryVersion);
   }

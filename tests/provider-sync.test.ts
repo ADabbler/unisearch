@@ -76,6 +76,9 @@ test('Context7 v3 preserves actual libraries, rules, per-library versions and pa
   assert.equal(url.pathname, '/api/v3/search');
   assert.deepEqual(url.searchParams.getAll('library'), ['example', '/example/lib@2']);
   assert.equal(url.searchParams.get('version'), '2');
+  const range = '^15.4.3';
+  const versioned = ctx7.prepareSearch('q', { libraryVersion: range }, {}, {}, 'en');
+  assert.equal(new URL(versioned.url).searchParams.get('version'), range);
   assert.equal(request.apiKey, undefined);
   const body = {
     codeSnippets: [{ ...code, libraryId: '/actual/source' }],

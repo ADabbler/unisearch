@@ -223,7 +223,7 @@ export function prepareFetch(
           path: '--max-length',
           kind: 'integer',
           minimum: 1,
-          maximum: 1000000,
+          maximum: 5_000_000,
           invalidMessage: 'exaInvalidMaxLength',
         },
         options.maxLength,

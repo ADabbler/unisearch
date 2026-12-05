@@ -601,8 +601,8 @@ const messages = {
     'Read page text from 1–100 URLs in one request, optionally with highlights',
   ],
   exaMaxLength: [
-    '每个 URL 的正文字符上限（1–1000000），省略时无上限',
-    'Text character limit per URL (1–1000000), no cap when omitted',
+    '每个 URL 最多返回的正文字符数，1–5000000，默认 5000000',
+    'Text character limit per URL, from 1 to 5000000. Defaults to 5000000',
   ],
   exaHighlightsOption: ['附带相关摘录，默认关闭', 'Include relevant highlights; off by default'],
   exaHighlightsQuery: [
@@ -620,8 +620,8 @@ const messages = {
     'Use 1–1200 valid domains or domain paths without whitespace, scheme, port, query, or fragment',
   ],
   exaInvalidMaxLength: [
-    '正文字符上限必须为 1–1000000 的整数',
-    'The text character limit must be an integer from 1 to 1000000',
+    '正文字符上限必须为 1–5000000 的整数',
+    'The text character limit must be an integer from 1 to 5000000',
   ],
   exaCategoryConflict: [
     'company/people 类别不支持发布日期过滤',

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { text } from '../src/i18n/messages.js';
 import { fixture, error, hit, page, search, url } from './tinyfish-fixture.js';
 
 test('TinyFish configuration and per-operation status use effective credentials and URLs', async (t) => {
@@ -107,6 +106,8 @@ test('TinyFish search sends one correctly encoded page with explicit parameters'
 
 test('TinyFish validates search bounds and incompatible options before any HTTP', async (t) => {
   const f = await fixture(t);
+  const domains = 'a.example,'.repeat(49) + 'aa.example';
+  const domainArgs = ['--include-domains', domains, '--exclude-domains'];
   for (const extra of [
     ['--limit', '5'],
     ['--page', '-1'],
@@ -117,6 +118,9 @@ test('TinyFish validates search bounds and incompatible options before any HTTP'
     ['--location', 'two words'],
     ['--purpose', ' '],
     ['--purpose', 'a'.repeat(2001)],
+    ['--include-domains', 'https://example.org'],
+    ['--exclude-domains', 'example.org/path'],
+    [...domainArgs, `a${domains}`],
     ['--search-type', 'images'],
     ['--recency-minutes', '0'],
     ['--recency-minutes', '5256001'],
@@ -131,20 +135,23 @@ test('TinyFish validates search bounds and incompatible options before any HTTP'
   ]) {
     const r = await f.run(['tinyfish', 'search', 'query', ...extra, '--format=json']);
     assert.equal(r.exit, 2, `${extra}: ${r.channels.out}`);
-  }
-  for (const [flag, value] of [
-    ['--include-domains', 'https://example.org'],
-    ['--exclude-domains', 'example.org/path'],
-  ]) {
-    const r = await f.run(['tinyfish', 'search', 'query', flag, value, '--format=json']);
-    assert.equal(r.exit, 2);
-    assert.equal(r.json().error.message, text('en', 'tinyfishDomains'));
+    assert.equal(r.json().error.code, 'INVALID_ARGUMENT');
   }
   for (const query of [' ', 'a'.repeat(2001)])
     assert.equal((await f.run(['tinyfish', 'search', query])).exit, 2);
   assert.equal(f.calls.length, 0);
   assert.equal(
-    (await f.run(['tinyfish', 'search', '😀'.repeat(2000), '--recency-minutes', '5256000'])).exit,
+    (
+      await f.run([
+        'tinyfish',
+        'search',
+        '😀'.repeat(2000),
+        '--recency-minutes',
+        '5256000',
+        ...domainArgs,
+        domains,
+      ])
+    ).exit,
     0,
   );
 });

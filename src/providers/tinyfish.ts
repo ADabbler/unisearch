@@ -137,6 +137,9 @@ export function prepareSearch(
     'page',
     String(options.page === undefined ? 0 : integer(options.page, '--page', 0, 10)),
   );
+  const domainFilters = (options.includeDomains ?? '') + (options.excludeDomains ?? '');
+  if ([...domainFilters].length > 1000)
+    invalid('tinyfishDomainLength', '--include-domains/--exclude-domains');
   for (const [key, name] of [
     ['includeDomains', 'include_domains'],
     ['excludeDomains', 'exclude_domains'],
@@ -144,7 +147,7 @@ export function prepareSearch(
     const value = options[key];
     if (value === undefined) continue;
     const flag = `--${name.replaceAll('_', '-')}`;
-    const domains = domainList(value, flag, Number.MAX_SAFE_INTEGER, 'tinyfishDomains');
+    const domains = domainList(value, flag, undefined, 'tinyfishDomains');
     if (domains.some((domain) => domain.includes('/'))) invalid('tinyfishDomains', flag);
     parameters.set(name, domains.join(','));
   }

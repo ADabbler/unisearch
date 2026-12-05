@@ -1470,6 +1470,10 @@ const messages = {
     '域名不能包含协议、端口或路径。可用 *.example.org 匹配子域名，多个域名用逗号分隔',
     'Domains must not include a scheme, port, or path. Use *.example.org to match subdomains and commas to separate entries',
   ],
+  tinyfishDomainLength: [
+    '包含与排除域名列表合计最多 1000 个字符',
+    'The included and excluded domain lists can contain at most 1000 characters in total',
+  ],
   tinyfishDate: [
     '日期必须是真实的 YYYY-MM-DD 日历日期',
     'The date must be a valid calendar date in YYYY-MM-DD format',

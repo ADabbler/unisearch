@@ -6,19 +6,21 @@ import {
   searchProviders,
   putValue,
   redact,
+  validate,
   valueAt,
 } from './config/fields.js';
 import type { Field, Provider } from './config/fields.js';
 import { inspectClassifier } from './config/classifier.js';
-import { prepareMutation, checkCancellation } from './config/manage.js';
+import { prepareMutation, checkCancellation, validateConfigChanges } from './config/manage.js';
 import type { Mutation } from './config/manage.js';
 import type { ConfigDocument } from './config/read.js';
 import type { ConfigContext } from './config/path.js';
-import { resolveField } from './config/resolve.js';
+import { parentProblems, resolveField } from './config/resolve.js';
 import { localStatus } from './config/status.js';
 import type { State } from './config/status.js';
-import { saveConfig } from './config/write.js';
+import { updateConfig } from './config/write.js';
 import { AppError, failure, publicError } from './errors.js';
+import { resolveLanguage } from './i18n/index.js';
 import { colon, text } from './i18n/messages.js';
 import type { Language, MessageKey } from './i18n/messages.js';
 import { providerName, operationName } from './i18n/providers.js';
@@ -64,6 +66,7 @@ const serviceStatusLabels: Record<State | 'partial', StatusLabel> = {
 };
 const xaiBaseUrl = 'https://api.x.ai/v1';
 const xaiTools = ['web_search', 'x_search'];
+type SetupEdit = { key: string; value: JsonValue };
 
 function choiceStatus([symbol, label, color]: StatusLabel, language: Language): ChoiceStatus {
   return { label: `${symbol} ${text(language, label)}`, color };
@@ -113,12 +116,13 @@ function previewValue(field: Field, value: JsonValue | undefined): string {
 
 export class SetupDraft {
   private edits = new Set<string>();
+  conflict?: ConfigDocument;
   selections = new Map<string, string>();
   selected: Provider[] = [];
   skills: SkillTarget[] = [];
   values: Record<string, unknown>;
   constructor(
-    readonly document: ConfigDocument,
+    public document: ConfigDocument,
     readonly context: ConfigContext,
     public language: Language,
   ) {
@@ -148,11 +152,17 @@ export class SetupDraft {
         this.set(`providers.${provider}.enabled`, 'true');
   }
   changes(): JsonObject[] {
-    return [...this.edits]
-      .filter(
-        (key) => !isDeepStrictEqual(valueAt(this.document.values, key), valueAt(this.values, key)),
-      )
-      .map((key) => ({ key, value: redact(fieldAt(key), valueAt(this.values, key) as JsonValue) }));
+    return redactedChanges(this.editedValues());
+  }
+  editedValues(current?: ConfigDocument): SetupEdit[] {
+    const edits: SetupEdit[] = [];
+    for (const key of this.edits) {
+      const value = valueAt(this.values, key) as JsonValue;
+      if (isDeepStrictEqual(valueAt(this.document.values, key), value)) continue;
+      if (current && isDeepStrictEqual(valueAt(current.values, key), value)) continue;
+      edits.push({ key, value });
+    }
+    return edits;
   }
   overrides(): JsonObject {
     return Object.fromEntries(
@@ -175,12 +185,40 @@ export class SetupDraft {
         : {}),
     };
   }
-  mutation(): Mutation {
+  mutation(current: ConfigDocument): Mutation {
+    const edits = this.editedValues(current);
+    if (edits.some(({ key }) => overlappingEdit(this, current, key))) {
+      this.conflict = current;
+      throw new AppError('INVALID_CONFIG', 'setupConfigConflict', { reason: 'config_conflict' });
+    }
+    const values = mergeEdits(current, edits);
+    validateConfigChanges(
+      values,
+      edits.map(({ key }) => key),
+    );
     return {
-      values: this.values,
-      changed: !isDeepStrictEqual(this.document.values, this.values),
-      data: { changed: false },
+      values,
+      changed: edits.length > 0,
+      data: {
+        changed: false,
+        changes: redactedChanges(edits),
+      },
     };
+  }
+  rebase(current: ConfigDocument, edits: SetupEdit[]): void {
+    const values = mergeEdits(current, edits);
+    const editedKeys = new Set(edits.map(({ key }) => key));
+    validateConfigChanges(values, [...editedKeys]);
+    const previousEdits = this.editedValues();
+    const languageChanged = previousEdits.some(
+      ({ key, value }) => key === 'language' && value !== values.language,
+    );
+    if (languageChanged) this.language = resolveLanguage(this.context, values);
+    for (const { key } of previousEdits) if (!editedKeys.has(key)) this.selections.delete(key);
+    this.document = { ...current, path: this.document.path };
+    this.values = values;
+    this.edits = editedKeys;
+    this.conflict = undefined;
   }
   current(key: string) {
     const field = fieldAt(key);
@@ -202,6 +240,85 @@ export class SetupDraft {
     else if (item.source === 'config') origin = zh ? '已配置' : 'configured';
     else if (item.source === 'default') origin = zh ? '默认' : 'default';
     return `${origin}${colon(this.language)}${value}`;
+  }
+}
+
+function redactedChanges(edits: SetupEdit[]): JsonObject[] {
+  return edits.map(({ key, value }) => ({ key, value: redact(fieldAt(key), value) }));
+}
+
+function mergeEdits(current: ConfigDocument, edits: SetupEdit[]): JsonObject {
+  const values = structuredClone(current.values) as JsonObject;
+  for (const { key, value } of edits) putValue(values, key, value);
+  return values;
+}
+
+function overlappingEdit(draft: SetupDraft, current: ConfigDocument, key: string): boolean {
+  return (
+    parentProblems(current.values, key).length > 0 ||
+    !isDeepStrictEqual(valueAt(draft.document.values, key), valueAt(current.values, key))
+  );
+}
+
+function displayConflictValue(field: Field, value: unknown, language: Language): string {
+  if (value === undefined) return text(language, 'setupConflictUnset');
+  if (validate(field, value)) return text(language, 'invalid');
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+async function reviewSetupConflicts(draft: SetupDraft, prompts: Prompts, nextPage: () => void) {
+  const current = draft.conflict!;
+  const language = draft.language;
+  const back = { value: 'back', label: text(language, 'setupConflictBack'), action: true };
+  const disk = { value: 'disk', label: text(language, 'setupConflictKeepDisk') };
+  const keep = { value: 'draft', label: text(language, 'setupConflictKeepDraft') };
+  const edits = draft.editedValues(current);
+  const retained: SetupEdit[] = [];
+  async function choose(details: string[], choices: Choice[]) {
+    nextPage();
+    const decision = await prompts.select(
+      text(language, 'setupReview'),
+      [...choices, back],
+      'back',
+      language,
+      {
+        menu: { details, separateBefore: 'back' },
+      },
+    );
+    if (decision === 'back') throw new PromptBack();
+    return decision;
+  }
+  for (const edit of edits) {
+    const { key, value } = edit;
+    if (!overlappingEdit(draft, current, key)) {
+      retained.push(edit);
+      continue;
+    }
+    const parent = parentProblems(current.values, key)[0];
+    const field = fieldAt(key);
+    const credential = field.kind === 'credential';
+    const diskValue = valueAt(current.values, key);
+    const heading =
+      credential && !parent && diskValue === undefined
+        ? 'setupConflictCredentialRemoved'
+        : 'setupConflictField';
+    const details = [text(language, heading).replace('{field}', parent?.field ?? key)];
+    if (parent) details.push(text(language, parent.message));
+    if (!credential) {
+      const label = (message: MessageKey, value: unknown) =>
+        text(language, message) + colon(language) + displayConflictValue(field, value, language);
+      if (!parent) details.push(label('setupConflictDiskValue', diskValue));
+      details.push(label('setupConflictDraftValue', value));
+    }
+    const decision = await choose(details, parent ? [disk] : [disk, keep]);
+    if (decision === 'draft') retained.push(edit);
+  }
+  try {
+    draft.rebase(current, retained);
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    const { message, details } = error.public(language);
+    await choose(details?.field ? [String(details.field), message] : [message], []);
   }
 }
 
@@ -485,7 +602,7 @@ export async function promptSetup(
   preview: (draft: SetupDraft) => string[] | Promise<string[]>,
   setLanguage: (language: Language) => void,
   nextPage: () => void,
-  { signal }: { signal?: AbortSignal } = {},
+  { save, signal }: { save?: () => Promise<boolean>; signal?: AbortSignal } = {},
 ): Promise<void> {
   let section = 'services';
   while (true) {
@@ -522,18 +639,25 @@ export async function promptSetup(
       }
       if (section === 'skills') await promptSkills(draft, prompts, signal);
       if (section === 'review') {
-        const details = await preview(draft);
-        const decision = await prompts.select(
-          text(language, 'setupReview'),
-          [
-            { value: 'save', label: text(language, 'setupSave'), action: true },
-            { value: 'back', label: text(language, 'setupBack'), action: true },
-          ],
-          'save',
-          language,
-          { menu: { details } },
-        );
-        if (decision === 'save') return;
+        for (;;) {
+          const ui = draft.language;
+          const details = await preview(draft);
+          const decision = await prompts.select(
+            text(ui, 'setupReview'),
+            [
+              { value: 'save', label: text(ui, 'setupSave'), action: true },
+              { value: 'back', label: text(ui, 'setupBack'), action: true },
+            ],
+            'save',
+            ui,
+            { menu: { details } },
+          );
+          if (decision === 'back') break;
+          if (!save || (await save())) return;
+          await reviewSetupConflicts(draft, prompts, nextPage);
+          if (draft.language !== ui) setLanguage(draft.language);
+          nextPage();
+        }
       }
     } catch (error) {
       if (!(error instanceof PromptBack)) throw error;
@@ -551,11 +675,20 @@ export async function applySetup(
   const data = draft.pending();
   try {
     checkCancellation(signal);
-    const saved = await saveConfig(draft.mutation(), path, draft.language, signal);
+    draft.conflict = undefined;
+    const saved: Outcome<JsonObject> = draft.editedValues().length
+      ? await updateConfig(
+          { path, source: draft.document.source },
+          true,
+          draft.language,
+          (current) => draft.mutation(current),
+          signal,
+        )
+      : success({ changed: false });
     const changed = saved.result.data?.changed === true;
     if (changed || saved.exitCode === 0) {
       data.config.state = changed ? 'saved' : 'unchanged';
-      if (changed) data.config.changes = draft.changes();
+      if (changed) data.config.changes = saved.result.data!.changes!;
       const overrides = draft.overrides();
       if (Object.keys(overrides).length) data.config.overrides = overrides;
     }

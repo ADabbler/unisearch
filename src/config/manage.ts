@@ -72,6 +72,24 @@ export interface Mutation {
   data: JsonObject;
 }
 
+export function validateConfigChanges(values: ConfigDocument['values'], keys: string[]): void {
+  const identity = keys.find((key) =>
+    [
+      'providers.model.model.id',
+      'providers.model.model.effort',
+      'providers.model.fallback_models',
+    ].includes(key),
+  );
+  if (identity) {
+    const duplicate = resolveField(
+      values,
+      {},
+      fieldAt('providers.model.fallback_models'),
+    ).problems.find((problem) => problem.message === 'modelDuplicateCandidate');
+    if (duplicate) throw new AppError('INVALID_ARGUMENT', duplicate.message, { field: identity });
+  }
+}
+
 export function prepareMutation(
   document: ConfigDocument,
   env: NodeJS.ProcessEnv,
@@ -110,26 +128,12 @@ export function prepareMutation(
       }
     }
   }
+  if (setting) validateConfigChanges(values, [key]);
   const data: JsonObject = {
     ...(known ? { key } : {}),
     ...(field ? { value: redact(field, value!) } : {}),
     changed: false,
   };
-  if (
-    setting &&
-    [
-      'providers.model.model.id',
-      'providers.model.model.effort',
-      'providers.model.fallback_models',
-    ].includes(key)
-  ) {
-    const duplicate = resolveField(
-      values,
-      {},
-      fieldAt('providers.model.fallback_models'),
-    ).problems.find((problem) => problem.message === 'modelDuplicateCandidate');
-    if (duplicate) throw new AppError('INVALID_ARGUMENT', duplicate.message, { field: key });
-  }
   const overrides: JsonObject = {};
   const issues: JsonObject[] = [];
   for (const affected of fields.filter((item) => within(item.path, key))) {

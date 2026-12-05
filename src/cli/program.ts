@@ -5,7 +5,7 @@ import type { ConfigContext } from '../config/path.js';
 import { readConfig } from '../config/read.js';
 import type { ConfigDocument } from '../config/read.js';
 import { prepareMutation, queryConfig } from '../config/manage.js';
-import { configWriteTarget, saveConfig } from '../config/write.js';
+import { configWriteTarget, updateConfig } from '../config/write.js';
 import { localStatus } from '../config/status.js';
 import { fieldAt, providers } from '../config/fields.js';
 import { resolveField } from '../config/resolve.js';
@@ -74,6 +74,7 @@ import {
 } from './prompts.js';
 import { renderSkills } from '../output/skills.js';
 import { SetupDraft, promptSetup, applySetup } from '../setup.js';
+import type { SetupData } from '../setup.js';
 import { renderSetup, setupPreviewLines } from '../output/setup.js';
 import { diagnoseAll, prepareDoctor, prepareDoctorBatch } from '../doctor.js';
 import { renderDoctor, renderDoctorExecution } from '../output/doctor.js';
@@ -420,7 +421,7 @@ export function createCli(version: string, options: CliOptions = {}) {
       const cancel = () => abort.abort();
       process.on('SIGINT', cancel);
       try {
-        let path: string;
+        let outcome!: Outcome<SetupData>;
         try {
           await withSetupScreen(abort.signal, (prompts, nextPage) =>
             promptSetup(
@@ -431,11 +432,17 @@ export function createCli(version: string, options: CliOptions = {}) {
                 selectedLanguage = ui;
               },
               nextPage,
-              { signal: abort.signal },
+              {
+                signal: abort.signal,
+                async save() {
+                  const path = await configWriteTarget(draft.document.path);
+                  await preflightSkills(draft.targets(), undefined, path);
+                  outcome = await applySetup(draft, path, abort.signal);
+                  return outcome.result.error?.details?.reason !== 'config_conflict';
+                },
+              },
             ),
           );
-          path = await configWriteTarget(loaded.path);
-          await preflightSkills(draft.targets(), undefined, path);
         } catch (error) {
           exitCode = await display(
             failure(error, language(), success(draft.pending())),
@@ -444,16 +451,11 @@ export function createCli(version: string, options: CliOptions = {}) {
           );
           return;
         }
-        exitCode = await execute(
-          () => applySetup(draft, path, abort.signal),
-          {
-            format: format(),
-            language: language(),
-            cwd: config.cwd,
-            signal: abort.signal,
-            previous: success(draft.pending()),
-            renderText: renderSetup,
-          },
+        if (abort.signal.aborted && outcome.exitCode !== 130)
+          outcome = failure(new AppError('CANCELLED', 'cancelled'), language(), outcome);
+        exitCode = await display(
+          outcome,
+          { format: format(), language: language(), renderText: renderSetup },
           channels,
         );
       } finally {
@@ -558,21 +560,29 @@ export function createCli(version: string, options: CliOptions = {}) {
       );
     if (action === 'set') command.argument('<VALUE>', text('en', 'valueArgument'));
     command.action(async (key: string, input: unknown) => {
-      const loaded = getDocument(action === 'set');
-      const mutation = prepareMutation(
-        loaded,
-        config.env,
-        language(),
-        key,
-        action === 'set' ? (input as string) : undefined,
-      );
+      const setting = action === 'set';
+      const loaded = getDocument(setting);
+      const ui = language();
+      const value = setting ? (input as string) : undefined;
+      const prepare = (current: ConfigDocument) =>
+        prepareMutation(current, config.env, ui, key, value);
       const abort = new AbortController();
       const cancel = () => abort.abort();
       process.on('SIGINT', cancel);
       try {
-        const target = await configWriteTarget(loaded.path);
         await runOperation(
-          () => saveConfig(mutation, target, language(), abort.signal),
+          async () => {
+            const initial = prepare(loaded);
+            if (!initial.changed) return success(initial.data);
+            const target = await configWriteTarget(loaded.path);
+            return updateConfig(
+              { path: target, source: loaded.source },
+              setting,
+              ui,
+              prepare,
+              abort.signal,
+            );
+          },
           {
             renderData: (data, ui) => renderConfig(action, data, ui),
           },

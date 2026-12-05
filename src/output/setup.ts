@@ -51,7 +51,13 @@ export function renderSetup(result: Result<SetupData>, language: Language): stri
     else skills = renderSkills({ targets }, language, { showPaths: !cancelled });
   }
   const configuration = data ? states[String(data.config.state)] : '';
-  const issues = error ? errorText(error, language).split('\n') : [];
+  let issues: string[] = [];
+  if (error) {
+    const { path, ...details } = error.details ?? {};
+    const diagnostic =
+      path !== undefined && path === data?.config.path ? { ...error, details } : error;
+    issues = errorText(diagnostic, language).split('\n');
+  }
   const heading = cancelled || !data ? issues.shift()! : configuration;
   const lines = [skills, ...issues];
   if (cancelled) lines.unshift(configuration);

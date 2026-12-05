@@ -413,6 +413,10 @@ unisearch doctor exa
 
 通过 `unisearch config path` 定位文件，检查读取权限和 JSON 格式。文件要求及缺失文件的处理见[文件位置](#文件位置)。已有文件的 JSON 格式错误须直接编辑修正，未知字段可用 `unisearch config unset KEY` 删除。
 
+### 配置保存冲突或写锁超时
+
+如果 `setup` 提示配置冲突，请在预览页处理冲突字段，再选择「保存并应用」。如果等待写锁超时，请在其他写入结束后重试。若没有 UniSearch 进程在写入这份配置，可以删除错误中列出的锁文件后重试。
+
 ### 服务被禁用或缺少设置
 
 执行 `unisearch status` 和 `unisearch config get providers.SERVICE`，将 `SERVICE` 替换为实际服务 ID。根据结果[启用服务](#服务开关)并补齐必要字段；凭证要求见对应的[服务配置](#服务配置)。

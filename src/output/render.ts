@@ -45,6 +45,7 @@ function errorLines(
   const details = error.details;
   const labels: Record<string, MessageKey> = {
     path: 'pathLabel',
+    lock_path: 'configLockPathLabel',
     field: error.code === 'INVALID_RESPONSE' ? 'responseFieldLabel' : 'fieldLabel',
     option: 'optionLabel',
     maximum: 'maximumLengthLabel',

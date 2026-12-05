@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
 import { test } from 'node:test';
 import fs from 'node:fs/promises';
 import {
@@ -604,7 +606,8 @@ test('Unreadable files and unwritable directories fail without modifying old con
     return;
   }
   const f = fixture(t);
-  f.save({});
+  f.save({ execution: { retries: 1 } });
+  const original = readFileSync(f.path, 'utf8');
   chmodSync(f.path, 0o000);
   try {
     assert.equal((await f.run(['config', 'set', 'execution.retries', '2'])).exit, 3);
@@ -613,10 +616,12 @@ test('Unreadable files and unwritable directories fail without modifying old con
   }
   chmodSync(f.root, 0o500);
   try {
+    assert.equal((await f.run(['config', 'unset', 'execution.timeout_seconds'])).exit, 0);
+    assert.equal((await f.run(['config', 'set', 'execution.retries', '1'])).exit, 0);
     const result = await f.run(['config', 'set', 'execution.retries', '2']);
     assert.equal(result.exit, 5);
     assert.match(result.err, /EACCES/);
-    assert.equal(readFileSync(f.path, 'utf8'), '{}');
+    assert.equal(readFileSync(f.path, 'utf8'), original);
   } finally {
     chmodSync(f.root, 0o700);
   }
@@ -631,6 +636,7 @@ test('Write and replacement failures preserve old bytes and clean temporary file
     if (stage === 'write')
       t.mock.method(fs, 'open', async (...args: Parameters<typeof fs.open>) => {
         const handle = await open(...args);
+        if (String(args[0]).endsWith('.lock')) return handle;
         t.mock.method(handle, 'writeFile', async () => {
           throw Object.assign(new Error('secret-write-error'), { code: 'ENOSPC' });
         });
@@ -657,7 +663,9 @@ test('Configuration cleanup failure retains both causes and the temporary path',
   t.mock.method(fs, 'rename', async () => {
     throw Object.assign(new Error(), { code: 'EACCES' });
   });
-  t.mock.method(fs, 'unlink', async () => {
+  const unlink = fs.unlink;
+  t.mock.method(fs, 'unlink', async (file: Parameters<typeof fs.unlink>[0]) => {
+    if (String(file).endsWith('.lock')) return unlink(file);
     throw Object.assign(new Error(), { code: 'EPERM' });
   });
   const result = await f.run(['config', 'set', 'execution.retries', '2']);
@@ -697,7 +705,7 @@ test('SIGINT before replacement keeps old configuration and after replacement re
   const open = fs.open;
   t.mock.method(fs, 'open', async (...args: Parameters<typeof fs.open>) => {
     const handle = await open(...args);
-    process.emit('SIGINT');
+    if (!String(args[0]).endsWith('.lock')) process.emit('SIGINT');
     return handle;
   });
   const before = await f.run(['config', 'set', 'execution.retries', '2']);
@@ -718,4 +726,75 @@ test('SIGINT before replacement keeps old configuration and after replacement re
   assert.ok(after.err.trim());
   assert.equal(f.saved().execution.retries, 2);
   assert.equal(process.listenerCount('SIGINT'), 0);
+});
+
+test('Concurrent CLI writers read after acquiring the same lock', { timeout: 8000 }, async (t) => {
+  const f = fixture(t);
+  const hook = `import fs from 'node:fs/promises';
+const open = fs.open;
+fs.open = async (path, ...args) => {
+  try {
+    return await open(path, ...args);
+  } catch (error) {
+    if (String(path).endsWith('.lock') && error.code === 'EEXIST') process.send?.('waiting');
+    throw error;
+  }
+};`;
+  const lock = f.path + '.lock';
+  const original = { execution: { retries: 1 } };
+  f.save(original);
+  writeFileSync(lock, '');
+  const children = [
+    ['unset', 'execution.retries'],
+    ['set', 'execution.timeout_seconds', '123'],
+  ].map((args) => {
+    const child = fork(join('dist', 'cli.js'), ['config', ...args], {
+      execArgv: ['--import', 'data:text/javascript,' + encodeURIComponent(hook)],
+      env: f.env,
+      silent: true,
+    });
+    t.after(() => child.kill());
+    let errors = '';
+    child.stderr?.on('data', (chunk) => (errors += String(chunk)));
+    return {
+      waiting: once(child, 'message'),
+      exited: once(child, 'close').then(([code]) => assert.equal(code, 0, errors)),
+    };
+  });
+  await Promise.all(
+    children.map(({ waiting, exited }) =>
+      Promise.race([waiting, exited.then(() => assert.fail('Writer finished while locked'))]),
+    ),
+  );
+  assert.deepEqual(f.saved(), original);
+  await fs.unlink(lock);
+  await Promise.all(children.map(({ exited }) => exited));
+  assert.deepEqual(f.saved(), { execution: { timeout_seconds: 123 } });
+  assert.equal(existsSync(lock), false);
+});
+
+test('Lock timeout and cancellation leave the other process lock and saved configuration intact', async (t) => {
+  const f = fixture(t);
+  f.save({});
+  const lock = f.path + '.lock';
+  writeFileSync(lock, '');
+  let now = 0;
+  t.mock.method(performance, 'now', () => (now += 6000));
+  const timedOut = await f.run(['config', 'set', 'execution.retries', '2']);
+  assert.equal(timedOut.exit, 5);
+  assert.equal(timedOut.out, '');
+  assert.ok(timedOut.err.includes(f.path));
+  assert.ok(timedOut.err.includes(lock));
+  t.mock.restoreAll();
+
+  const open = fs.open;
+  t.mock.method(fs, 'open', (...args: Parameters<typeof fs.open>) => {
+    if (String(args[0]) === lock) process.emit('SIGINT');
+    return open(...args);
+  });
+  const cancelled = await f.run(['config', 'set', 'execution.retries', '2']);
+  assert.equal(cancelled.exit, 130);
+  assert.equal(cancelled.out, '');
+  assert.equal(existsSync(lock), true);
+  assert.deepEqual(f.saved(), {});
 });

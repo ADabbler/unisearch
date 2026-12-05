@@ -91,6 +91,7 @@ const messages = {
   pageMetadataLabel: ['页面元数据', 'Page metadata'],
 
   pathLabel: ['路径', 'Path'],
+  configLockPathLabel: ['锁文件', 'Lock file'],
   fieldLabel: ['配置项', 'Configuration field'],
   optionLabel: ['选项', 'Option'],
   operationLabel: ['操作', 'Operation'],
@@ -200,6 +201,7 @@ const messages = {
     'Configuration must be a valid UTF-8 JSON object',
   ],
   configWrite: ['无法保存配置文件', 'Unable to save the configuration file'],
+  configLockTimeout: ['等待配置写锁超时', 'Timed out waiting for the configuration write lock'],
   invalidLanguage: ['界面语言必须是 zh、en 或 auto', 'Interface language must be zh, en, or auto'],
   invalidToken: ['该值必须为非空、无空白字符串', 'Use a nonempty string without whitespace'],
   invalidBaseUrl: [
@@ -328,6 +330,19 @@ const messages = {
   setupBack: ['返回', 'Back'],
   setupCancel: ['取消', 'Cancel'],
   setupInput: ['请输入：', 'Enter: '],
+
+  setupConfigConflict: ['配置已被其他进程修改', 'Another process changed the configuration'],
+  setupConflictField: ['{field} 已被其他进程修改。', 'Another process changed {field}.'],
+  setupConflictCredentialRemoved: [
+    '{field} 已被其他进程删除。',
+    'Another process removed {field}.',
+  ],
+  setupConflictUnset: ['未设置', 'Unset'],
+  setupConflictDiskValue: ['当前配置', 'On disk'],
+  setupConflictDraftValue: ['本次草稿', 'Your draft'],
+  setupConflictBack: ['返回编辑', 'Back to editing'],
+  setupConflictKeepDisk: ['保留当前配置', 'Keep the value on disk'],
+  setupConflictKeepDraft: ['使用本次草稿', 'Use your draft'],
 
   // Skills
   skillsCommand: [

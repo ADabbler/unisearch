@@ -36,6 +36,67 @@ function navigateSetup(...steps: (string | typeof escape)[]) {
   };
 }
 
+test('Setup keeps the disk language and merges other edits after a conflict', async (t) => {
+  const root = temporary(t);
+  const path = join(root, 'config.json');
+  const original = { language: 'auto', execution: { retries: 1 } };
+  const current = { language: 'zh', execution: { retries: 2, timeout_seconds: 123 } };
+  await fs.writeFile(path, JSON.stringify(original));
+  const draft = new SetupDraft(
+    { path, source: 'default', exists: true, values: original },
+    context(root),
+    'en',
+  );
+  draft.set('execution.retries', '3');
+  draft.set('language', 'en');
+  await fs.writeFile(path, JSON.stringify(current));
+  const signal = new AbortController().signal;
+  const navigate = navigateSetup('review', 'save', 'save');
+  const resolutions = ['draft', 'disk'];
+  let language = draft.language;
+  let attempts = 0;
+  await promptSetup(
+    draft,
+    {
+      async select(message, choices, _initial, ui) {
+        if (choices.some(({ value }) => value === 'disk')) return resolutions.shift()!;
+        if (attempts === 1) assert.equal(ui, 'zh');
+        return navigate(message, choices)!;
+      },
+      async multi() {
+        assert.fail('Unexpected multiple selection');
+      },
+      async input() {
+        assert.fail('Unexpected input');
+      },
+    },
+    setupPreviewLines,
+    (ui) => {
+      language = ui;
+    },
+    () => {},
+    {
+      async save() {
+        attempts++;
+        const saved = await applySetup(draft, path, signal);
+        if (attempts === 1) {
+          assert.equal(saved.result.error?.details?.reason, 'config_conflict');
+          assert.deepEqual(JSON.parse(await fs.readFile(path, 'utf8')), current);
+          return false;
+        }
+        assert.equal(saved.exitCode, 0);
+        return true;
+      },
+    },
+  );
+  assert.equal(attempts, 2);
+  assert.equal(language, 'zh');
+  assert.deepEqual(JSON.parse(await fs.readFile(path, 'utf8')), {
+    language: 'zh',
+    execution: { retries: 3, timeout_seconds: 123 },
+  });
+});
+
 test('Setup saved configuration and Codex Skill are usable by new CLI processes', async (t) => {
   const root = temporary(t),
     path = join(root, 'config.json');
@@ -219,6 +280,7 @@ test('Setup preserves existing defaults and environment credentials; service sel
     execution: { retries: 0 },
     fetch: { providers: ['jina'] },
   };
+  await fs.writeFile(path, JSON.stringify(original));
   const draft = new SetupDraft(
     { path, source: 'default', exists: true, values: original },
     context(root, { UNISEARCH_EXA_API_KEY: 'fixture-env-key' }),
@@ -413,16 +475,13 @@ test('Setup checks the effective classifier configuration before enabling automa
   const path = join(root, 'config.json');
   const classifierUrl = 'https://classifier.example.org/v1';
   const env = { UNISEARCH_CLASSIFIER_BASE_URL: classifierUrl };
+  const values = {
+    providers: { exa: { api_key: 'fixture-exa' }, tavily: { api_key: 'fixture-tavily' } },
+    search: { providers: ['exa'] },
+  };
+  await fs.writeFile(path, JSON.stringify(values));
   const draft = new SetupDraft(
-    {
-      path,
-      source: 'default',
-      exists: false,
-      values: {
-        providers: { exa: { api_key: 'fixture-exa' }, tavily: { api_key: 'fixture-tavily' } },
-        search: { providers: ['exa'] },
-      },
-    },
+    { path, source: 'default', exists: true, values },
     context(root, env),
     'en',
   );
@@ -507,8 +566,10 @@ test('Custom model setup preselects xAI for new tools and keeps saved or pending
     ],
     ['none', { tools: ['web_search', 'x_search'] }, []],
   ] as const) {
+    const values = { providers: { model: original } };
+    await fs.writeFile(path, JSON.stringify(values));
     const draft = new SetupDraft(
-      { path, source: 'default', exists: false, values: { providers: { model: original } } },
+      { path, source: 'default', exists: true, values },
       context(root),
       'en',
     );
@@ -880,7 +941,11 @@ test('Save failure prevents Skill writes; successful config and failed installat
   assert.equal(await fs.readFile(path, 'utf8'), originalText);
   await assert.rejects(fs.stat(draft.targets()[0].path), { code: 'ENOENT' });
   const abort = new AbortController();
-  const failure = await applySetup(draft, root, abort.signal, source);
+  t.mock.method(fs, 'rename', async () => {
+    throw Object.assign(new Error(), { code: 'EACCES' });
+  });
+  const failure = await applySetup(draft, path, abort.signal, source);
+  t.mock.restoreAll();
   assert.equal(failure.exitCode, 5);
   assert.equal(failure.result.data?.config.state, 'not_saved');
   await assert.rejects(fs.stat(draft.targets()[0].path), { code: 'ENOENT' });
@@ -895,8 +960,13 @@ test('Save failure prevents Skill writes; successful config and failed installat
     await rename(...args);
     abort.abort();
   });
-  draft.set('language', 'zh');
-  const cancelled = await applySetup(draft, path, abort.signal, source);
+  const nextDraft = new SetupDraft(
+    { path, source: 'default', exists: true, values: { ...original, language: 'en' } },
+    context(root),
+    'en',
+  );
+  nextDraft.set('language', 'zh');
+  const cancelled = await applySetup(nextDraft, path, abort.signal, source);
   assert.equal(cancelled.exitCode, 130);
   assert.equal(cancelled.result.data?.config.state, 'saved');
   assert.deepEqual(JSON.parse(await fs.readFile(path, 'utf8')), { ...original, language: 'zh' });

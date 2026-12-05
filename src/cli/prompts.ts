@@ -234,7 +234,7 @@ export function terminalPrompts(
       const menu = options?.menu;
       const back = backOnEscape && !options?.cancelOnEscape;
       const footer = keyFooter(language, 'selectKeys', back);
-      const titleGap = menu?.titleGap !== false;
+      const titleGap = menu !== undefined && menu.titleGap !== false;
       let previewOffset = 0;
       let previewCapacity = 0;
       let previewLastOffset = 0;
@@ -264,33 +264,39 @@ export function terminalPrompts(
             }
             const title =
               this.state === 'error' ? errorTitle(message, this.error, language) : message;
-            const sectionGap = menu && (menu.details || titleGap) ? 1 : 0;
-            const padding = choicePadding(title, footer, common.output) + sectionGap;
+            const gaps = Number(titleGap) + Number(menu?.details !== undefined);
+            const padding = choicePadding(title, footer, common.output);
             const lines = choiceLines(
               this.options,
               this.cursor,
               [],
               false,
               common.output,
-              padding,
+              padding + gaps,
               menu?.separateBefore,
             );
             const keys = [footer];
             if (menu?.details) {
               const details = menu.details.flatMap((line) => wrappedLines(line, common.output));
               let availableRows = getRows(common.output) - padding - lines.length;
-              if (details.length > Math.max(1, availableRows)) {
+              if (details.length > Math.max(1, availableRows - gaps)) {
                 const scroll = styleText('dim', text(language, 'setupPreviewScroll'));
                 keys.unshift(scroll);
                 availableRows -= wrappedLines(scroll, common.output).length;
               }
+              const showTitleGap = titleGap && availableRows > 1;
+              if (showTitleGap) availableRows--;
+              // Give the preview a content row before reserving its gap above the actions.
+              if (availableRows > 1) {
+                lines.unshift('');
+                availableRows--;
+              }
               previewCapacity = Math.max(1, availableRows);
               previewLastOffset = Math.max(0, details.length - previewCapacity);
               previewOffset = Math.min(previewOffset, previewLastOffset);
-              // Give the preview a content row before reserving its gap above the actions.
-              if (availableRows > 0) lines.unshift('');
               lines.unshift(...details.slice(previewOffset, previewOffset + previewCapacity));
-            } else if (menu && titleGap) {
+              if (showTitleGap) lines.unshift('');
+            } else if (titleGap) {
               lines.unshift('');
             }
             lines.push('', ...keys);

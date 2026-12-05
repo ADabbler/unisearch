@@ -413,6 +413,10 @@ Run `unisearch config get KEY` to inspect the effective value and source, then c
 
 Use `unisearch config path` to locate the file, then check read permissions and JSON syntax. See [File location](#file-location) for file requirements and missing-file behavior. Edit malformed JSON directly; remove unknown fields with `unisearch config unset KEY`.
 
+### Configuration conflicts or write lock timeouts
+
+If `setup` reports a conflict, resolve the affected fields in the preview and select **Save and apply** again. If waiting for the write lock times out, wait for the other write to finish and retry. If no UniSearch process is writing that configuration, remove the lock file named in the error and retry.
+
 ### A service is disabled or missing settings
 
 Run `unisearch status` and `unisearch config get providers.SERVICE`, replacing `SERVICE` with the service ID. Use the results to [enable the service](#service-switches) and supply required fields. Credential requirements are listed under [Service settings](#service-settings).

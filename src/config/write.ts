@@ -2,12 +2,16 @@ import fs from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { AppError, failure, systemCode } from '../errors.js';
 import type { Language } from '../i18n/messages.js';
 import { success } from '../result.js';
 import type { JsonObject, Outcome } from '../result.js';
 import { checkCancellation, configText } from './manage.js';
 import type { Mutation } from './manage.js';
+import type { ConfigPath } from './path.js';
+import { readConfig } from './read.js';
+import type { ConfigDocument } from './read.js';
 
 // Resolve existing ancestors as well as the file, so new files under directory links compare correctly.
 export async function canonicalPath(path: string): Promise<string> {
@@ -43,7 +47,7 @@ export async function configWriteTarget(path: string): Promise<string> {
   }
 }
 
-export async function saveConfig(
+async function saveConfig(
   mutation: Mutation,
   path: string,
   language: Language,
@@ -53,15 +57,12 @@ export async function saveConfig(
   let handle: FileHandle | undefined;
   let closed = false;
   let temporaryPath: string | undefined;
-  let operation = 'mkdir';
+  let operation = 'open';
   let outcome: Outcome<JsonObject>;
   try {
     checkCancellation(signal);
     if (mutation.changed) {
       const content = configText(mutation.values);
-      await fs.mkdir(dirname(path), { recursive: true, mode: 0o700 });
-      checkCancellation(signal);
-      operation = 'open';
       const candidate = join(dirname(path), `.unisearch-config-${randomUUID()}.tmp`);
       handle = await fs.open(candidate, 'wx', 0o600);
       temporaryPath = candidate;
@@ -78,8 +79,6 @@ export async function saveConfig(
       temporaryPath = undefined;
     }
     outcome = success(data);
-    if (signal?.aborted)
-      outcome = failure(new AppError('CANCELLED', 'cancelled'), language, outcome);
   } catch (error) {
     outcome = failure(
       error instanceof AppError ? error : writeError(error, path, operation),
@@ -101,6 +100,14 @@ export async function saveConfig(
       cleanupErrors.push(writeError(error, temporaryPath, 'cleanup'));
     }
   }
+  return reportCleanup(outcome, cleanupErrors, language);
+}
+
+function reportCleanup(
+  outcome: Outcome<JsonObject>,
+  cleanupErrors: AppError[],
+  language: Language,
+): Outcome<JsonObject> {
   for (const error of cleanupErrors) {
     if (outcome.exitCode === 130) {
       const details = outcome.result.error.details;
@@ -111,4 +118,79 @@ export async function saveConfig(
     } else outcome = failure(error, language, outcome);
   }
   return outcome;
+}
+
+async function acquireConfigLock(
+  path: string,
+  lockPath: string,
+  signal?: AbortSignal,
+): Promise<FileHandle> {
+  const deadline = performance.now() + 5000;
+  for (;;) {
+    checkCancellation(signal);
+    try {
+      return await fs.open(lockPath, 'wx', 0o600);
+    } catch (error) {
+      if (systemCode(error) !== 'EEXIST') throw writeError(error, lockPath, 'lock');
+    }
+    const remaining = deadline - performance.now();
+    if (remaining <= 0)
+      throw new AppError('FILE_IO_ERROR', 'configLockTimeout', { path, lock_path: lockPath });
+    try {
+      await delay(Math.min(50, remaining), undefined, { signal });
+    } catch (error) {
+      checkCancellation(signal);
+      throw error;
+    }
+  }
+}
+
+export async function updateConfig(
+  target: ConfigPath,
+  allowCreate: boolean,
+  language: Language,
+  prepare: (document: ConfigDocument) => Mutation,
+  signal?: AbortSignal,
+): Promise<Outcome<JsonObject>> {
+  const { path } = target;
+  const lockPath = `${path}.lock`;
+  let lock: FileHandle | undefined;
+  let outcome: Outcome<JsonObject>;
+  const cleanupErrors: AppError[] = [];
+  try {
+    try {
+      lock = await acquireConfigLock(path, lockPath, signal);
+    } catch (error) {
+      if (!(error instanceof AppError) || error.details?.system_code !== 'ENOENT') throw error;
+      const initial = prepare(readConfig(target, allowCreate));
+      checkCancellation(signal);
+      if (!initial.changed) return success(initial.data);
+      try {
+        await fs.mkdir(dirname(path), { recursive: true, mode: 0o700 });
+      } catch (error) {
+        throw writeError(error, path, 'mkdir');
+      }
+      lock = await acquireConfigLock(path, lockPath, signal);
+    }
+    checkCancellation(signal);
+    outcome = await saveConfig(prepare(readConfig(target, allowCreate)), path, language, signal);
+  } catch (error) {
+    outcome = failure(error, language);
+  } finally {
+    if (lock) {
+      try {
+        await lock.close();
+      } catch (error) {
+        cleanupErrors.push(writeError(error, lockPath, 'close'));
+      }
+      try {
+        await fs.unlink(lockPath);
+      } catch (error) {
+        cleanupErrors.push(writeError(error, lockPath, 'unlock'));
+      }
+    }
+  }
+  if (outcome.exitCode === 0 && signal?.aborted)
+    outcome = failure(new AppError('CANCELLED', 'cancelled'), language, outcome);
+  return reportCleanup(outcome, cleanupErrors, language);
 }

@@ -287,8 +287,6 @@ export function prepareMap(
     ['limit', options.limit, '--limit'],
     ['sitemap', options.sitemap, '--sitemap'],
   ]);
-  if (value('sitemap') === 'only' && search !== undefined)
-    return invalid('firecrawlSitemapConflict', '--search');
   const limit = value('limit') as number;
   return {
     ...connection,

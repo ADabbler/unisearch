@@ -138,10 +138,11 @@ test('Firecrawl operation defaults, exact v2 bodies and saved overrides stay ind
   assert.equal(search({ includeText: false, limit: '1' }, values).body.scrapeOptions, undefined);
   assert.equal(scrape({ maxAge: '0', onlyMainContent: false }, values).body.maxAge, 0);
   assert.equal(scrape({ onlyMainContent: false }, values).body.onlyMainContent, false);
-  assert.deepEqual(map({}, values).body, {
+  assert.deepEqual(map({ search: 'auth' }, values).body, {
     url: 'https://example.org/docs/',
     limit: 100,
     sitemap: 'only',
+    search: 'auth',
     includeSubdomains: false,
     ignoreQueryParameters: true,
     ignoreCache: false,
@@ -212,7 +213,6 @@ test('Firecrawl input boundaries and unsupported parameter combinations fail bef
   for (const limit of ['0', '100001'])
     assert.throws(() => map({ limit }), errorCode('INVALID_ARGUMENT'));
   assert.equal(map({ limit: '100000' }).limit, 100000);
-  assert.throws(() => map({ sitemap: 'only', search: 'auth' }), errorCode('INVALID_ARGUMENT'));
   for (const url of [
     'example.org',
     'file:///tmp/page',
@@ -353,7 +353,6 @@ test('Firecrawl CLI rejects invalid operation arguments before HTTP', async (t) 
     ['scrape'],
     ['search', 'q', '--include-text', '--include-text'],
     ['scrape', 'https://example.org', '--wait-for', '31'],
-    ['map', 'https://example.org', '--sitemap', 'only', '--search', 'blog'],
   ];
   for (const args of bad) {
     const channels = capture();

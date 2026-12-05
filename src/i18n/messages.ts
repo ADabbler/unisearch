@@ -905,8 +905,8 @@ const messages = {
     'Maximum number of returned links 1–100000; uses the configured value if omitted, default 50',
   ],
   firecrawlMapSearchOption: [
-    '按搜索词查找链接，并按相关性排序；不能与 sitemap=only 并用',
-    'Find links related to the search query, sorted by relevance; incompatible with sitemap=only',
+    '按搜索词查找链接，并按相关性排序',
+    'Find links related to the search query, sorted by relevance',
   ],
   firecrawlSitemapOption: [
     '站点地图模式：include（使用站点地图）、skip（跳过站点地图）、only（仅使用站点地图）；未指定时使用配置值，默认值为 include',
@@ -957,10 +957,6 @@ const messages = {
   firecrawlDeveloperConflict: [
     'developer/gov 不支持附带正文、时间、地区或域名筛选',
     'developer/gov do not support text, time, location, or domain filters',
-  ],
-  firecrawlSitemapConflict: [
-    'sitemap=only 不能与 --search 并用',
-    'sitemap=only cannot be combined with --search',
   ],
   firecrawlDomains: ['域名须为不含协议或路径的主机名', 'Use hostnames without protocol or path'],
   firecrawlDomainConflict: [

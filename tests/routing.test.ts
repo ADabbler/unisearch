@@ -299,10 +299,13 @@ test('Classifier HTTP failures retain status classification and redacted diagnos
 
 test('Automatically selected model uses saved settings and Exa failures retain their data', async () => {
   const values = config(['model', 'exa']);
-  ((values.providers as JsonObject).model as JsonObject).model = {
+  const model = (values.providers as JsonObject).model as JsonObject;
+  model.model = {
     id: 'saved-model',
     effort: 'low',
   };
+  const tool = 'openrouter:web_search';
+  model.tools = [tool];
   const calls: string[] = [];
   const result = await combinedSearch(
     prepareCombinedSearch('q', {}, values, {}, 'en'),
@@ -312,7 +315,12 @@ test('Automatically selected model uses saved settings and Exa failures retain t
     {
       transport: async (url, init) => {
         calls.push(String(url));
-        if (calls.length === 1) return Response.json(classified([0.9, 0.8], '2_sources'));
+        if (calls.length === 1) {
+          const { candidates } = JSON.parse(String(init?.body)).state;
+          const candidate = candidates.find((item: { id: string }) => item.id === 'model');
+          assert.match(candidate.description, /\bweb\b/i);
+          return Response.json(classified([0.9, 0.8], '2_sources'));
+        }
         if (calls.length === 2) {
           assert.deepEqual(JSON.parse(String(init?.body)).state.services, [
             { id: 'exa', current: { search_type: 'auto', category: 'none' } },
@@ -323,7 +331,7 @@ test('Automatically selected model uses saved settings and Exa failures retain t
           const body = JSON.parse(String(init?.body));
           assert.equal(body.model, 'saved-model');
           assert.equal(body.reasoning.effort, 'low');
-          assert.deepEqual(body.tools, [{ type: 'web_search' }]);
+          assert.deepEqual(body.tools, [{ type: tool }]);
           return Response.json({
             model: 'saved-model',
             status: 'completed',

@@ -1,4 +1,4 @@
-import { assertValid, fieldAt, isObject } from './config/fields.js';
+import { assertValid, fieldAt } from './config/fields.js';
 import { inspectClassifier } from './config/classifier.js';
 import { resolveField } from './config/resolve.js';
 import { AppError } from './errors.js';
@@ -27,14 +27,13 @@ function describe(
 ): string {
   switch (source.provider) {
     case 'model': {
-      const tools = source.request.candidates[0].tools ?? source.request.tools;
-      const types = tools.map((tool) => (isObject(tool) ? tool.type : tool));
-      const web = types.some((type) => type === 'web_search' || type === 'web_search_preview');
+      const types = source.request.tools.map(({ type }) => type as string);
+      const web = types.some((type) => type.includes('web_search') || type === 'google_search');
       const x = types.includes('x_search');
       if (web && x)
-        return 'Search and information synthesis using the enabled web_search and x_search tools. Supports web retrieval and discovery of X posts and threads, returning findings and available references.';
+        return 'Search and information synthesis using the configured web search and x_search tools. Supports web retrieval and discovery of X posts and threads, returning findings and available references.';
       if (web)
-        return 'Web retrieval and information synthesis using the enabled web_search tool, returning findings and available references.';
+        return 'Web retrieval and information synthesis using the configured web search tools, returning findings and available references.';
       if (x)
         return 'X post and thread retrieval and information synthesis using the enabled x_search tool, returning findings and available references.';
       return 'Search and information synthesis through the configured model, returning findings and available references. Retrieval capabilities are provided by the upstream.';

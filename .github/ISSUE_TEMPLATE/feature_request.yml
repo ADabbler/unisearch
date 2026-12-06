@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a new capability or an improvement to UniSearch.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: What are you trying to do, and what makes it difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: desired-behavior
+    attributes:
+      label: Desired behavior
+      description: How should UniSearch support this use case?
+    validations:
+      required: true
+  - type: textarea
+    id: related-links
+    attributes:
+      label: Related links
+      description: Link to relevant issues, documentation, or examples.

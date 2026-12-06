@@ -14,9 +14,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT 许可证"></a>
 </p>
 
-UniSearch 是面向 AI Agent 的统一检索 CLI，支持网页搜索、正文读取、站内链接发现，以及软件库和代码仓库文档查询。
+UniSearch 是面向 AI Agent 的统一检索 CLI，支持网页搜索、学术文献检索、网页与论文阅读、站内链接发现，以及软件库和代码仓库文档查询。
 
-搜索可使用已配置的模型或网页搜索服务。搜索来源可手动指定，也可由 UniSearch 按查询自动选择。
+网页搜索可使用已配置的模型或网页搜索服务，检索来源可手动指定，也可由 UniSearch 按查询自动选择。
 
 ## 支持的服务
 

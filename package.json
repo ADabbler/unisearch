@@ -1,7 +1,7 @@
 {
   "name": "unisearch-cli",
-  "version": "0.2.2",
-  "description": "Unified CLI for AI agents to search the web, read pages, discover site links, and look up documentation.",
+  "version": "0.2.3",
+  "description": "Unified retrieval CLI for AI agents to search the web and academic literature, read pages and papers, discover site links, and look up documentation.",
   "keywords": [
     "cli",
     "agent",

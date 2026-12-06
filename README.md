@@ -14,9 +14,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
-UniSearch is a unified retrieval CLI for AI agents. It supports web search, page reading, site link discovery, and documentation lookup for libraries and code repositories.
+UniSearch is a unified retrieval CLI for AI agents. It supports web search, academic literature search, reading web pages and papers, discovering site links, and looking up documentation for libraries and code repositories.
 
-Searches can use a configured model or web search services. Search sources can be specified manually or selected by UniSearch based on the query.
+Web searches can use a configured model or web search services. Search sources can be specified manually or selected by UniSearch based on the query.
 
 ## Supported services
 

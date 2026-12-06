@@ -83,12 +83,13 @@ export async function display<T extends JsonValue>(
 export interface OutputOptions<T extends JsonValue> extends RenderOptions<T> {
   previous?: Outcome<T>;
   output?: string;
+  binaryOutput?: boolean;
   cwd?: string;
   signal?: AbortSignal;
 }
 
 export async function execute<T extends JsonValue>(
-  operation: () => Promise<Outcome<T>>,
+  operation: (file?: OutputFile) => Promise<Outcome<T>>,
   options: OutputOptions<T>,
   channels: Channels = processChannels(),
 ): Promise<ExitCode> {
@@ -103,14 +104,16 @@ export async function execute<T extends JsonValue>(
         savedPath ? { path: savedPath, output_saved: true } : undefined,
       ),
       options.language,
-      previous,
+      options.binaryOutput && !savedPath && previous.result.status === 'success'
+        ? undefined
+        : previous,
     );
   };
   try {
     if (options.signal?.aborted) throw new AppError('CANCELLED', 'cancelled');
     if (options.output !== undefined) file = await prepareOutput(options.output, options.cwd);
     if (options.signal?.aborted) throw new AppError('CANCELLED', 'cancelled');
-    outcome = await operation();
+    outcome = await operation(file);
   } catch (error) {
     outcome = failure<T>(error, options.language, options.previous);
   }
@@ -123,13 +126,14 @@ export async function execute<T extends JsonValue>(
       if (
         outcome.exitCode !== 130 &&
         outcome.result.error?.code !== 'RENDER_ERROR' &&
-        (outcome.result.status === 'success' || outcome.result.data !== undefined)
+        (outcome.result.status === 'success' ||
+          (!options.binaryOutput && outcome.result.data !== undefined))
       ) {
-        await file.save(rendered.content, options.signal);
+        await file.save(options.binaryOutput ? undefined : rendered.content, options.signal);
         savedPath = file.path;
       }
     } catch (error) {
-      outcome = failure(error, options.language, outcome);
+      outcome = failure(error, options.language, options.binaryOutput ? undefined : outcome);
     }
     outcome = cancelled(outcome, savedPath);
     try {
@@ -158,7 +162,7 @@ export async function execute<T extends JsonValue>(
   outcome = cancelled(outcome, savedPath);
   if (outcome !== rendered.outcome) rendered = render(outcome, options);
   try {
-    if (savedPath !== undefined && rendered.outcome.exitCode !== 130) {
+    if (savedPath !== undefined && rendered.outcome.exitCode !== 130 && !options.binaryOutput) {
       if (rendered.outcome.result.status !== 'success') {
         const language = options.language;
         const error = rendered.outcome.result.error;

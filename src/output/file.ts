@@ -26,7 +26,36 @@ export class OutputFile {
     private readonly existingMode?: number,
   ) {}
 
-  async save(content: string, signal?: AbortSignal): Promise<void> {
+  async stage(body: AsyncIterable<Uint8Array>, signal: AbortSignal): Promise<number> {
+    let offset = 0;
+    try {
+      await this.handle.truncate(0);
+    } catch (error) {
+      throw fileError(error, this.path, 'write');
+    }
+    for await (const chunk of body) {
+      let written = 0;
+      while (written < chunk.byteLength) {
+        signal.throwIfAborted();
+        try {
+          const { bytesWritten } = await this.handle.write(
+            chunk,
+            written,
+            chunk.byteLength - written,
+            offset,
+          );
+          if (bytesWritten === 0) throw Object.assign(new Error(), { code: 'EIO' });
+          written += bytesWritten;
+          offset += bytesWritten;
+        } catch (error) {
+          throw fileError(error, this.path, 'write');
+        }
+      }
+    }
+    return offset;
+  }
+
+  async save(content: string | undefined, signal?: AbortSignal): Promise<void> {
     let operation = 'stat';
     try {
       if (signal?.aborted) throw new AppError('CANCELLED', 'cancelled');
@@ -37,7 +66,7 @@ export class OutputFile {
         await this.handle.chmod(0o600);
       }
       operation = 'write';
-      await this.handle.writeFile(content, 'utf8');
+      if (content !== undefined) await this.handle.writeFile(content, 'utf8');
       if (mode !== undefined) {
         operation = 'chmod';
         await this.handle.chmod(mode);

@@ -20,7 +20,7 @@ UniSearch 是面向 AI Agent 的统一检索 CLI，支持网页搜索、正文�
 
 ## 支持的服务
 
-支持使用 Responses 或 Chat Completions 接口的模型 API，以及 [Exa](https://exa.ai/)、[Tavily](https://www.tavily.com/)、[Firecrawl](https://www.firecrawl.dev/)、[Context7](https://context7.com/)、[Jina AI](https://jina.ai/)、智谱 API（[BigModel](https://docs.bigmodel.cn/cn/guide/tools/web-search) / [Z.AI](https://docs.z.ai/guides/tools/web-search)）、智谱 MCP（[BigModel](https://docs.bigmodel.cn/cn/coding-plan/mcp/search-mcp-server) / [Z.AI](https://docs.z.ai/devpack/mcp/search-mcp-server)）、[AnySearch](https://www.anysearch.com/)、[TinyFish](https://www.tinyfish.ai/) 和 [DeepSeek 搜索与抓取](https://api-docs.deepseek.com/zh-cn/guides/search/)。
+支持使用 Responses 或 Chat Completions 接口的模型 API，以及 [Exa](https://exa.ai/)、[Tavily](https://www.tavily.com/)、[Firecrawl](https://www.firecrawl.dev/)、[Context7](https://context7.com/)、[Jina AI](https://jina.ai/)、智谱 API（[BigModel](https://docs.bigmodel.cn/cn/guide/tools/web-search) / [Z.AI](https://docs.z.ai/guides/tools/web-search)）、智谱 MCP（[BigModel](https://docs.bigmodel.cn/cn/coding-plan/mcp/search-mcp-server) / [Z.AI](https://docs.z.ai/devpack/mcp/search-mcp-server)）、[AnySearch](https://www.anysearch.com/)、[TinyFish](https://www.tinyfish.ai/)、[DeepSeek 搜索与抓取](https://api-docs.deepseek.com/zh-cn/guides/search/) 和 [SciVerse](https://sciverse.opendatalab.com/docs)。
 
 模型联网检索需要模型服务提供搜索工具，并在 UniSearch 的配置中启用。API 地址、模型和工具的配置方法见[模型配置](docs/zh-CN/configuration.md#模型配置)。各服务的默认 API 地址和凭证要求见[服务配置](docs/zh-CN/configuration.md#服务配置)。
 

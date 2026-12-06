@@ -43,12 +43,17 @@ function errorLines(
   const lines: string[] = [];
   if (includeMessage) lines.push(`${codes ? `[${error.code}] ` : ''}${error.message}`);
   const details = error.details;
+  const range =
+    typeof details?.minimum === 'number' && typeof details.maximum === 'number'
+      ? `${details.minimum}–${details.maximum}`
+      : undefined;
   const labels: Record<string, MessageKey> = {
     path: 'pathLabel',
     lock_path: 'configLockPathLabel',
     field: error.code === 'INVALID_RESPONSE' ? 'responseFieldLabel' : 'fieldLabel',
     option: 'optionLabel',
-    maximum: 'maximumLengthLabel',
+    maximum: range === undefined ? 'maximumLengthLabel' : 'allowedRangeLabel',
+    allowed: 'allowedValuesLabel',
     operation: 'operationLabel',
     system_code: 'systemCodeLabel',
     source: 'sourceLabel',
@@ -82,7 +87,7 @@ function errorLines(
     window_seconds: 'rateWindowLabel',
   };
   for (const [key, label] of Object.entries(labels)) {
-    const value = details?.[key];
+    const value = key === 'maximum' && range !== undefined ? range : details?.[key];
     if (typeof value !== 'string' && typeof value !== 'number') continue;
     lines.push(
       `${text(language, label)}${colon(language)}${codes ? value : String(value).replace(/\r\n|\r|\n/g, '\n  ')}`,

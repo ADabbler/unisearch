@@ -71,6 +71,7 @@ test('Bare doctor reports every service and diagnoses ready anonymous and authen
       anysearch: 'passed',
       tinyfish: 'disabled',
       deepseek: 'disabled',
+      sciverse: 'disabled',
     },
   );
   assert.equal(data.data.services[0].model, 'fixture-model');
@@ -278,6 +279,7 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
     jina: jinaEnvelope(jinaPage),
     zhipu: zhipuSearch,
     tinyfish: tinyfishSearch,
+    sciverse: { fields: [], default_fields: [], filter_operators: [] },
     deepseek: {
       is_available: true,
       balance_infos: [
@@ -301,6 +303,7 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
     zhipu: '/zhipu/web_search',
     tinyfish: '/tinyfish/',
     deepseek: '/deepseek/user/balance',
+    sciverse: '/sciverse/meta-catalog',
   };
   for (const provider of providers.filter((p) => p !== 'zhipu-mcp')) {
     const key = fieldAt(`providers.${provider}.api_key`).environment!;
@@ -343,6 +346,7 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
     if (provider === 'zhipu') assert.equal(call.body?.count, 1);
     if (provider === 'tinyfish')
       assert.equal(call.url.search, '?query=UniSearch&domain_type=web&page=0');
+    if (provider === 'sciverse') assert.equal(call.url.searchParams.get('collection'), 'papers');
   }
 });
 

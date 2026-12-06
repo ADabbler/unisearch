@@ -23,7 +23,6 @@ import { configuredSecrets, redactDiagnostics as redact } from './providers/tran
 import { success } from './result.js';
 import type { JsonObject, JsonValue, Outcome, PublicError } from './result.js';
 import { assertValid, fieldAt, validate, searchProviders } from './config/fields.js';
-import type { Provider } from './config/fields.js';
 import { inspectConfig, resolveField } from './config/resolve.js';
 import {
   prepareTavilySearch,
@@ -93,11 +92,12 @@ export function prepareCombinedSearch(
   if (!query.trim()) throw new AppError('INVALID_ARGUMENT', 'emptyQuery');
   const field = fieldAt('search.providers');
   let auto = false;
-  let selected: Exclude<Provider, 'ctx7'>[];
+  let selected: SourcePlan['provider'][];
   if (options.sources !== undefined) {
-    selected = options.sources.split(',') as Exclude<Provider, 'ctx7'>[];
-    const invalid = validate(field, selected);
+    const sources = options.sources.split(',');
+    const invalid = validate(field, sources);
     if (invalid) throw new AppError('INVALID_ARGUMENT', invalid.message, { option: '--sources' });
+    selected = sources as SourcePlan['provider'][];
   } else {
     const inspected = inspectConfig(values, env, 'search');
     if (options.auto !== undefined) auto = options.auto;
@@ -120,7 +120,7 @@ export function prepareCombinedSearch(
     else {
       const setting = inspected.resolved.find((item) => item.field.path === field.path)!;
       assertValid(setting.problems, language);
-      selected = setting.value as Exclude<Provider, 'ctx7'>[];
+      selected = setting.value as SourcePlan['provider'][];
     }
   }
   if (auto || !selected.includes('model')) {

@@ -1,6 +1,6 @@
 ---
 name: unisearch
-description: Use the UniSearch CLI for current web search, source-backed fact checking, page reading, site link discovery, and official, library, API, or public GitHub repository documentation lookup.
+description: Use the UniSearch CLI for current web search, academic literature search, source-backed fact checking, page reading, site link discovery, and official, library, API, or public GitHub repository documentation lookup.
 ---
 
 # UniSearch
@@ -16,7 +16,7 @@ Use `unisearch` from PATH. Consult the relevant command's `--help` for options a
 Common options for retrieval commands:
 
 - `--format json`: Structured output; the default is Markdown.
-- `--output PATH`: Save the result to a file instead of stdout.
+- `--output PATH`: Redirect Markdown or JSON results to a file.
 - `--timeout SECONDS`: Override this call's timeout.
 - `--verbose`: Show execution details for diagnosing a request.
 
@@ -27,6 +27,7 @@ For library, framework, SDK, or API documentation and code examples, prefer Cont
 - `unisearch search QUERY`: Use the default search mode reported by `status`. `--sources IDS` replaces the entire source list for this call with comma-separated IDs and bypasses automatic search source selection. `--auto` selects suitable sources and their supported search settings; `--no-auto` uses the configured source list. Multiple sources run in parallel.
 - `unisearch model search QUERY`: Search through the configured model, returning findings and available references.
 - `unisearch <service> search QUERY`: Direct service search, such as `unisearch exa search QUERY`.
+- `unisearch sciverse search QUERY`: Find papers by keyword. Use `unisearch sciverse semantic QUERY` to find passages relevant to a research question. For full text, citations, and figures, see the [SciVerse workflow](references/providers.md#academic-literature).
 - `unisearch fetch URL`: Read one page using the configured service order.
 - `unisearch map URL`: Discover links within a site, then select pages to read.
 - `unisearch ctx7 search QUERY`: Automatically select relevant libraries and retrieve documentation for the question.
@@ -76,7 +77,7 @@ Check for truncated or missing content even when `status` is `success`.
 
 `meta` may contain model or service switching summaries; `--verbose` adds execution details in JSON output.
 
-For `search` and `model search`, match `data.sources` entries by `provider` and read each entry's `data`. Model entries provide search text in `data.text` and optional references in `data.citations`. Source-specific failures are in `error.details.failures`.
+For `unisearch search` and `unisearch model search`, match `data.sources` entries by `provider` and read each entry's `data`. Model entries provide search text in `data.text` and optional references in `data.citations`. Source-specific failures are in `error.details.failures`.
 
 Results from other sources are not passed to the model.
 

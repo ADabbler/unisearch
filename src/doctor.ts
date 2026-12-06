@@ -12,6 +12,7 @@ import { success } from './result.js';
 import * as exa from './providers/exa.js';
 import * as ctx7 from './providers/context7.js';
 import * as anysearch from './providers/anysearch.js';
+import * as sciverse from './providers/sciverse.js';
 import * as jina from './providers/jina.js';
 import * as zhipu from './providers/zhipu.js';
 import * as mcp from './providers/zhipu-mcp.js';
@@ -214,6 +215,12 @@ export function prepareDoctor(
       const request = anysearch.prepare('domains', 'general', { timeout }, values, env, language);
       return finish(request, 'domains', anysearch.requestLimit, (context) =>
         anysearch.request(request, context, language, transport),
+      );
+    }
+    case 'sciverse': {
+      const request = sciverse.prepare('catalog', undefined, { timeout }, values, env, language);
+      return finish(request, 'catalog', request.requestLimit, (context) =>
+        sciverse.request(request, context, language, { transport }),
       );
     }
     case 'jina': {

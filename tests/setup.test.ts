@@ -195,19 +195,7 @@ test('Setup saved configuration and Codex Skill are usable by new CLI processes'
   const saved = await applySetup(draft, path, new AbortController().signal);
   assert.equal(saved.exitCode, 0);
   assert.equal(saved.result.data?.config.state, 'saved');
-  assert.deepEqual(Object.keys(JSON.parse(await fs.readFile(path, 'utf8')).providers), [
-    'model',
-    'exa',
-    'tavily',
-    'firecrawl',
-    'ctx7',
-    'jina',
-    'zhipu',
-    'zhipu-mcp',
-    'anysearch',
-    'tinyfish',
-    'deepseek',
-  ]);
+  assert.deepEqual(Object.keys(JSON.parse(await fs.readFile(path, 'utf8')).providers), providers);
   assert.doesNotMatch(JSON.stringify(saved), /fixture-setup-key/);
   const output = capture();
   assert.equal(
@@ -690,19 +678,7 @@ test('Setup preselects effective choices and preserves existing sources when con
         }
         assert.deepEqual(
           choices.map((choice) => choice.value),
-          [
-            'model',
-            'exa',
-            'tavily',
-            'firecrawl',
-            'ctx7',
-            'jina',
-            'zhipu',
-            'zhipu-mcp',
-            'anysearch',
-            'tinyfish',
-            'deepseek',
-          ],
+          providers,
         );
         return ['zhipu-mcp', 'model', 'zhipu'];
       },

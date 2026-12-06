@@ -23,7 +23,7 @@ import { AppError, failure, publicError } from './errors.js';
 import { resolveLanguage } from './i18n/index.js';
 import { colon, text } from './i18n/messages.js';
 import type { Language, MessageKey } from './i18n/messages.js';
-import { providerName, operationName } from './i18n/providers.js';
+import { providerName } from './i18n/providers.js';
 import type { Choice, ChoiceStatus, Prompts } from './cli/prompts.js';
 import { PromptBack, selectSkillTargets } from './cli/prompts.js';
 import { skillCheckStatus } from './output/skills.js';
@@ -38,6 +38,7 @@ export const setupFields: Record<Provider, string[]> = {
   model: ['base_url', 'protocol', 'api_key', 'model.id', 'model.effort'],
   exa: ['base_url', 'api_key'],
   ctx7: ['base_url', 'api_key'],
+  sciverse: ['base_url', 'api_key'],
   anysearch: ['base_url', 'api_key'],
   tavily: ['base_url', 'api_key'],
   firecrawl: ['base_url', 'api_key'],
@@ -64,6 +65,20 @@ const serviceStatusLabels: Record<State | 'partial', StatusLabel> = {
   disabled: ['×', 'disabled'],
   invalid: ['!', 'setupServiceInvalid', 'red'],
 };
+const serviceDescriptions: Record<Provider, MessageKey> = {
+  model: 'modelSetupDescription',
+  exa: 'exaSetupDescription',
+  tavily: 'tavilySetupDescription',
+  firecrawl: 'firecrawlSetupDescription',
+  ctx7: 'ctx7SetupDescription',
+  jina: 'jinaSetupDescription',
+  zhipu: 'zhipuSetupDescription',
+  'zhipu-mcp': 'zhipuMcpSetupDescription',
+  anysearch: 'anysearchSetupDescription',
+  tinyfish: 'tinyfishSetupDescription',
+  deepseek: 'deepseekSetupDescription',
+  sciverse: 'sciverseSetupDescription',
+};
 const xaiBaseUrl = 'https://api.x.ai/v1';
 const xaiTools = ['web_search', 'x_search'];
 type SetupEdit = { key: string; value: JsonValue };
@@ -73,7 +88,7 @@ function choiceStatus([symbol, label, color]: StatusLabel, language: Language): 
 }
 
 function serviceName(provider: Provider, language: Language): string {
-  if (provider === 'model') return language === 'zh' ? '模型搜索' : 'Model search';
+  if (provider === 'model') return text(language, 'modelCommand');
   return providerName(provider, language);
 }
 
@@ -360,22 +375,11 @@ async function promptServices(draft: SetupDraft, prompts: Prompts): Promise<void
     providers.map((provider) => {
       const service = services.find((item) => item.provider === provider)!;
       const state = service.state === 'ready' && service.operations ? 'partial' : service.state;
-      const choice = {
+      return {
         value: provider,
         label: serviceName(provider, language),
         status: choiceStatus(serviceStatusLabels[state], language),
-      };
-      if (provider === 'model') return choice;
-      const providerOperations = operations.filter((operation) => operation.provider === provider);
-      if (provider === 'jina') {
-        const order = ['search', 'fetch'];
-        providerOperations.sort((a, b) => order.indexOf(a.operation) - order.indexOf(b.operation));
-      }
-      return {
-        ...choice,
-        description: providerOperations
-          .map(({ operation }) => operationName(operation, language, provider))
-          .join(zh ? '、' : ', '),
+        description: text(language, serviceDescriptions[provider]),
       };
     }),
     draft.selected,

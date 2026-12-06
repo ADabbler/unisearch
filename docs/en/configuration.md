@@ -28,6 +28,7 @@
   - [AnySearch](#anysearch)
   - [TinyFish](#tinyfish)
   - [DeepSeek](#deepseek)
+  - [SciVerse](#sciverse)
 - [Examples](#examples)
 - [Check and troubleshoot](#check-and-troubleshoot)
 
@@ -180,7 +181,7 @@ Unified commands reuse each service's settings. `map --limit` overrides the limi
 | ------------------------ | ----------------------------------------------- | ------- | -------------------- |
 | `providers.<id>.enabled` | `true` enables the service; `false` disables it | `true`  | —                    |
 
-`<id>` is `model`, `exa`, `tavily`, `firecrawl`, `ctx7`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, or `deepseek`.
+`<id>` is `model`, `exa`, `tavily`, `firecrawl`, `ctx7`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, `deepseek`, or `sciverse`.
 
 For example, disable Exa:
 
@@ -342,6 +343,13 @@ Default connection URLs: `https://open.bigmodel.cn/api/mcp` for BigModel and `ht
 | `providers.deepseek.api_key`      | API key, required for search and fetch | None                       | `UNISEARCH_DEEPSEEK_API_KEY`  |
 | `providers.deepseek.base_url`     | Connection URL                         | `https://api.deepseek.com` | `UNISEARCH_DEEPSEEK_BASE_URL` |
 | `providers.deepseek.search.limit` | Integer `1–50`; search result limit    | `10`                       | —                             |
+
+### SciVerse
+
+| Field                         | Type and values   | Default                      | Environment variable          |
+| ----------------------------- | ----------------- | ---------------------------- | ----------------------------- |
+| `providers.sciverse.api_key`  | API key, required | None                         | `UNISEARCH_SCIVERSE_API_KEY`  |
+| `providers.sciverse.base_url` | Connection URL    | `https://api.sciverse.space` | `UNISEARCH_SCIVERSE_BASE_URL` |
 
 ## Examples
 

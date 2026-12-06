@@ -17,10 +17,13 @@ const providerEnvironments = {
   anysearch: 'UNISEARCH_ANYSEARCH',
   tinyfish: 'UNISEARCH_TINYFISH',
   deepseek: 'UNISEARCH_DEEPSEEK',
+  sciverse: 'UNISEARCH_SCIVERSE',
 };
 export type Provider = keyof typeof providerEnvironments;
 export const providers = Object.keys(providerEnvironments) as Provider[];
-export const searchProviders = providers.filter((provider) => provider !== 'ctx7');
+export const searchProviders = providers.filter(
+  (provider) => provider !== 'ctx7' && provider !== 'sciverse',
+);
 
 export interface Field {
   path: string;
@@ -49,6 +52,12 @@ export interface Field {
 }
 
 export const fields: readonly Field[] = [
+  {
+    path: 'providers.sciverse.base_url',
+    kind: 'url',
+    environment: 'UNISEARCH_SCIVERSE_BASE_URL',
+    default: 'https://api.sciverse.space',
+  },
   {
     path: 'providers.zhipu.platform',
     kind: 'token',

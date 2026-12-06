@@ -7,6 +7,7 @@ import { operations as jina } from './jina.js';
 import { operations as zhipu } from './zhipu.js';
 import { operations as mcp } from './zhipu-mcp.js';
 import { operations as anysearch } from './anysearch.js';
+import { operations as sciverse } from './sciverse.js';
 import { operations as tinyfish } from './tinyfish.js';
 import { operations as deepseek } from './deepseek.js';
 
@@ -15,6 +16,7 @@ export const operations = [
   ...exaOperations,
   ...context7,
   ...anysearch,
+  ...sciverse,
   ...tavilyOperations,
   ...firecrawl,
   ...jina,

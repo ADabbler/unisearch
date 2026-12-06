@@ -15,6 +15,7 @@ import { helpText, text } from '../i18n/messages.js';
 import type { Language, MessageKey } from '../i18n/messages.js';
 import { display, execute, processChannels, reportOutputError } from '../output/index.js';
 import type { Channels } from '../output/index.js';
+import type { OutputFile } from '../output/file.js';
 import type { Format, RenderData, RenderOptions } from '../output/render.js';
 import { renderConfig, renderStatus } from '../output/config.js';
 import { renderExecution, renderSearch, renderFetch } from '../output/exa.js';
@@ -41,6 +42,8 @@ import * as anysearchOutput from '../output/anysearch.js';
 import * as tinyfish from '../providers/tinyfish.js';
 import * as deepseek from '../providers/deepseek.js';
 import * as deepseekOutput from '../output/deepseek.js';
+import * as sciverse from '../providers/sciverse.js';
+import { render as renderSciverse, renderSciverseExecution } from '../output/sciverse.js';
 import * as tinyfishOutput from '../output/tinyfish.js';
 import { renderContext7 } from '../output/context7.js';
 import * as firecrawlOutput from '../output/firecrawl.js';
@@ -236,22 +239,21 @@ function addRequestOptions(command: Command): void {
   addScalarOption(command, new Option('--verbose', text('en', 'verbose')));
 }
 
-export function addContentOptions(command: Command): void {
-  addScalarOption(
-    command,
-    new Option('--format <FORMAT>', text('en', 'format')).argParser((value) => {
-      if (value !== 'json' && value !== 'markdown')
-        throw new AppError('INVALID_ARGUMENT', 'invalidFormat', { option: '--format' });
-      return value;
-    }),
-  );
-  addScalarOption(
-    command,
-    new Option('--output <PATH>', text('en', 'output')).argParser((value) => {
-      if (!value) throw new AppError('INVALID_ARGUMENT', 'emptyOutput', { option: '--output' });
-      return value;
-    }),
-  );
+export function addContentOptions(command: Command, download = false): void {
+  const format = new Option('--format <FORMAT>', text('en', 'format')).argParser((value) => {
+    if (value !== 'json' && value !== 'markdown')
+      throw new AppError('INVALID_ARGUMENT', 'invalidFormat', { option: '--format' });
+    return value;
+  });
+  const output = new Option(
+    '--output <PATH>',
+    text('en', download ? 'sciverseOutputOption' : 'output'),
+  ).argParser((value) => {
+    if (!value) throw new AppError('INVALID_ARGUMENT', 'emptyOutput', { option: '--output' });
+    return value;
+  });
+  for (const option of download ? [output, format] : [format, output])
+    addScalarOption(command, option);
   addRequestOptions(command);
 }
 
@@ -311,14 +313,23 @@ export function createCli(version: string, options: CliOptions = {}) {
   }
 
   async function runOperation<T extends JsonValue>(
-    operation: () => Promise<Outcome<T>>,
+    operation: (file?: OutputFile) => Promise<Outcome<T>>,
     rendering: Pick<RenderOptions<T>, 'renderData' | 'execution' | 'textErrorPlacement'> = {},
     signal?: AbortSignal,
+    binaryOutput = false,
   ): Promise<void> {
     const common = active.opts<{ output?: string; verbose?: boolean }>();
     exitCode = await execute(
       operation,
-      { ...common, format: format(), ...rendering, language: language(), cwd: config.cwd, signal },
+      {
+        ...common,
+        format: format(),
+        ...rendering,
+        language: language(),
+        cwd: config.cwd,
+        signal,
+        binaryOutput,
+      },
       channels,
     );
   }
@@ -327,8 +338,13 @@ export function createCli(version: string, options: CliOptions = {}) {
     provider: string,
     request: { timeout: number; retries: number },
     requestLimit: number,
-    operation: (context: AttemptContext) => Promise<AttemptResult<T>>,
+    operation: (
+      context: AttemptContext,
+      diagnostics: JsonObject,
+      file?: OutputFile,
+    ) => Promise<AttemptResult<T>>,
     renderData: RenderData<T>,
+    output: { binary?: boolean; execution?: typeof renderExecution } = {},
   ): Promise<void> {
     const abort = new AbortController();
     const cancel = () => abort.abort();
@@ -337,8 +353,8 @@ export function createCli(version: string, options: CliOptions = {}) {
     process.on('SIGINT', cancel);
     try {
       await runOperation(
-        () =>
-          executeRequest(operation, {
+        (file) =>
+          executeRequest((context) => operation(context, record, file), {
             provider,
             timeout: request.timeout,
             retries: request.retries,
@@ -347,8 +363,9 @@ export function createCli(version: string, options: CliOptions = {}) {
             language: ui,
             record,
           }),
-        { renderData, execution: { data: record, markdown: renderExecution } },
+        { renderData, execution: { data: record, markdown: output.execution ?? renderExecution } },
         abort.signal,
+        output.binary,
       );
     } finally {
       process.off('SIGINT', cancel);
@@ -1514,13 +1531,118 @@ export function createCli(version: string, options: CliOptions = {}) {
     );
   });
 
+  const sci = program
+    .command('sciverse')
+    .summary(text('en', 'sciverseCommand'))
+    .description(text('en', 'sciverseCommand'));
+  const sciCommands: Record<
+    sciverse.Operation,
+    {
+      description: MessageKey;
+      argument?: readonly [string, MessageKey];
+      options: readonly (readonly [string, MessageKey])[];
+    }
+  > = {
+    catalog: {
+      description: 'sciverseCatalog',
+      options: [
+        ['--collection <COLLECTION>', 'sciverseCollectionOption'],
+        ['--include-sample-values', 'sciverseSamplesOption'],
+      ],
+    },
+    search: {
+      description: 'sciverseSearch',
+      argument: ['[QUERY]', 'sciverseSearchQueryArgument'],
+      options: [
+        ['--collection <COLLECTION>', 'sciverseCollectionOption'],
+        ['--doi <DOI>', 'sciverseDoiOption'],
+        ['--year-from <YEAR>', 'sciverseYearFromOption'],
+        ['--year-to <YEAR>', 'sciverseYearToOption'],
+        ['--filters <JSON>', 'sciverseFiltersOption'],
+        ['--allow-relaxation', 'sciverseRelaxOption'],
+        ['--sort <JSON>', 'sciverseSortOption'],
+        ['--freshness-boost <LEVEL>', 'sciverseFreshnessOption'],
+        ['--impact-boost <LEVEL>', 'sciverseImpactOption'],
+        ['--language-affinity <LEVEL>', 'sciverseAffinityOption'],
+        ['--page <N>', 'sciverseSearchPageOption'],
+        ['--limit <N>', 'sciverseSearchLimitOption'],
+        ['--cursor <TOKEN>', 'sciverseCursorOption'],
+        ['--fields <CSV>', 'sciverseFieldsOption'],
+      ],
+    },
+    semantic: {
+      description: 'sciverseSemantic',
+      argument: ['<QUERY>', 'sciverseSemanticQueryArgument'],
+      options: [
+        ['--filters <JSON>', 'sciverseSemanticFiltersOption'],
+        ['--sub-queries <N>', 'sciverseSubQueriesOption'],
+        ['--top-k <N>', 'sciverseTopKOption'],
+      ],
+    },
+    read: {
+      description: 'sciverseRead',
+      argument: ['<DOC_ID>', 'sciverseDocIdArgument'],
+      options: [
+        ['--offset <N>', 'sciverseOffsetOption'],
+        ['--limit <N>', 'sciverseReadLimitOption'],
+        ['--full', 'sciverseFullOption'],
+      ],
+    },
+    relations: {
+      description: 'sciverseRelations',
+      argument: ['<UNIQUE_ID>', 'sciverseUniqueIdArgument'],
+      options: [
+        ['--relation <TYPE>', 'sciverseRelationOption'],
+        ['--page <N>', 'sciversePageOption'],
+        ['--limit <N>', 'sciverseRelationsLimitOption'],
+      ],
+    },
+    resource: {
+      description: 'sciverseResource',
+      argument: ['<RESOURCE>', 'sciverseResourceArgument'],
+      options: [['--type <TYPE>', 'sciverseResourceTypeOption']],
+    },
+  };
+  for (const operation of Object.keys(sciCommands) as sciverse.Operation[]) {
+    const definition = sciCommands[operation];
+    const label = text('en', definition.description);
+    const command = sci.command(operation).summary(label).description(label);
+    for (const [flags, key] of definition.options)
+      addScalarOption(command, new Option(flags, text('en', key)));
+    const runSciverse = async (value: string | undefined, options: sciverse.Options) => {
+      const ui = language();
+      const request = sciverse.prepare(
+        operation,
+        value,
+        options,
+        getDocument().values,
+        config.env,
+        ui,
+      );
+      await runProviderRequest(
+        'sciverse',
+        request,
+        request.requestLimit,
+        (context, diagnostics, file) =>
+          sciverse.request(request, context, ui, { diagnostics, file }),
+        (data, ui) => renderSciverse(operation, data, ui, options.fields !== undefined),
+        { binary: operation === 'resource', execution: renderSciverseExecution },
+      );
+    };
+    if (definition.argument) {
+      const [argument, description] = definition.argument;
+      command.argument(argument, text('en', description)).action(runSciverse);
+    } else command.action((options: sciverse.Options) => runSciverse(undefined, options));
+  }
+
   for (const command of program.commands) {
     if (['status', 'doctor'].includes(command.name())) {
       addScalarOption(command, new Option('--json', text('en', 'jsonOption')));
       if (command.name() === 'doctor') addRequestOptions(command);
     } else if (['search', 'fetch', 'map'].includes(command.name())) addContentOptions(command);
     else if (command.name() !== 'config' && command.name() !== 'skills')
-      for (const operation of command.commands) addContentOptions(operation);
+      for (const operation of command.commands)
+        addContentOptions(operation, command === sci && operation.name() === 'resource');
   }
 
   const commandOrder = [

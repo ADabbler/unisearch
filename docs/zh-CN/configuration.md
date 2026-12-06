@@ -28,6 +28,7 @@
   - [AnySearch](#anysearch)
   - [TinyFish](#tinyfish)
   - [DeepSeek](#deepseek)
+  - [SciVerse](#sciverse)
 - [配置示例](#配置示例)
 - [检查与排障](#检查与排障)
 
@@ -180,7 +181,7 @@ unisearch config set search.routing.enabled true
 | ------------------------ | ------------------------- | ------ | -------- |
 | `providers.<id>.enabled` | `true` 启用，`false` 禁用 | `true` | —        |
 
-`<id>` 为 `model`、`exa`、`tavily`、`firecrawl`、`ctx7`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish` 或 `deepseek`。
+`<id>` 为 `model`、`exa`、`tavily`、`firecrawl`、`ctx7`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish`、`deepseek` 或 `sciverse`。
 
 例如，禁用 Exa：
 
@@ -342,6 +343,13 @@ setup 的 xAI 快捷项会自动填写地址、Responses 协议及 `web_search`�
 | `providers.deepseek.api_key`      | API Key，搜索和 fetch 必需    | 无                         | `UNISEARCH_DEEPSEEK_API_KEY`  |
 | `providers.deepseek.base_url`     | 连接地址                      | `https://api.deepseek.com` | `UNISEARCH_DEEPSEEK_BASE_URL` |
 | `providers.deepseek.search.limit` | 整数 `1–50`，搜索结果数量上限 | `10`                       | —                             |
+
+### SciVerse
+
+| 字段                          | 类型与取值    | 默认值                       | 环境变量                      |
+| ----------------------------- | ------------- | ---------------------------- | ----------------------------- |
+| `providers.sciverse.api_key`  | API Key，必需 | 无                           | `UNISEARCH_SCIVERSE_API_KEY`  |
+| `providers.sciverse.base_url` | 连接地址      | `https://api.sciverse.space` | `UNISEARCH_SCIVERSE_BASE_URL` |
 
 ## 配置示例
 

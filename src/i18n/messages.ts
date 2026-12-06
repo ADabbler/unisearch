@@ -104,6 +104,8 @@ const messages = {
   toolLabel: ['工具', 'Tool'],
 
   responseFieldLabel: ['响应字段', 'Response field'],
+  allowedRangeLabel: ['允许范围', 'Allowed range'],
+  allowedValuesLabel: ['可选值', 'Allowed values'],
   maximumLengthLabel: ['长度上限（Unicode 码点）', 'Maximum length (Unicode code points)'],
   resultIndexLabel: ['结果索引', 'Result index'],
   upstreamIndexLabel: ['上游条目索引', 'Upstream entry index'],
@@ -297,6 +299,33 @@ const messages = {
 
   setupServices: ['服务配置', 'Service connections'],
   setupSelectServices: ['选择要配置的服务', 'Select services to configure'],
+  modelSetupDescription: ['根据搜索结果回答问题', 'Answer questions using search results'],
+  exaSetupDescription: ['语义搜索与网页读取', 'Semantic web search and page reading'],
+  tavilySetupDescription: [
+    '搜索网页、提取正文、查找站内链接',
+    'Web search, page extraction, and site links',
+  ],
+  firecrawlSetupDescription: [
+    '搜索网页、读取动态页面、查找站内链接',
+    'Search, read dynamic pages, find site links',
+  ],
+  ctx7SetupDescription: ['查找软件库文档与代码示例', 'Find library docs and code examples'],
+  jinaSetupDescription: [
+    '搜索网页、新闻和图片，读取网页与 PDF',
+    'Web, news, and image search, page and PDF reading',
+  ],
+  zhipuSetupDescription: ['网页搜索与正文读取', 'Web search and page reading'],
+  zhipuMcpSetupDescription: ['网页搜索与读取、GitHub 仓库查阅', 'Search, read URLs, browse GitHub'],
+  anysearchSetupDescription: [
+    '通用与专题搜索、网页正文提取',
+    'General and specialized search, page extraction',
+  ],
+  tinyfishSetupDescription: [
+    '搜索网页、新闻和论文，批量读取网页',
+    'Web, news, and paper search, batch page reading',
+  ],
+  deepseekSetupDescription: ['网页搜索与正文读取', 'Web search and page reading'],
+  sciverseSetupDescription: ['检索与阅读学术文献', 'Search and read academic literature'],
   setupServicePartial: ['部分就绪', 'Partly ready'],
   setupServiceMissing: ['待配置', 'Needs setup'],
   setupServiceInvalid: ['配置有误', 'Invalid config'],
@@ -1051,7 +1080,6 @@ const messages = {
   ctx7Rate: ['Context7 请求受到限流', 'Context7 request was rate limited'],
   ctx7Network: ['无法连接 Context7', 'Could not connect to Context7'],
 
-  ctx7SearchLabel: ['文档搜索', 'Documentation search'],
   ctx7Unverified: [
     'Context7 未提供已核实的请求版本',
     'Context7 did not serve verified documentation for the requested version',
@@ -1616,6 +1644,260 @@ const messages = {
   deepseekNetwork: ['无法连接 DeepSeek', 'Could not connect to DeepSeek'],
 
   deepseekAuthorityLabel: ['权威度', 'Authority'],
+
+  // SciVerse
+  sciverseCommand: [
+    'SciVerse 学术文献检索与阅读',
+    'SciVerse academic literature search and reading',
+  ],
+  sciverseCatalog: [
+    '查看可用的元数据字段和筛选算子',
+    'List available metadata fields and filter operators',
+  ],
+  sciverseSearch: [
+    '检索论文、作者或发表来源的元数据',
+    'Search metadata for papers, authors, or publication venues',
+  ],
+  sciverseSemantic: [
+    '按问题检索文献原文片段',
+    'Find passages in the literature relevant to a question',
+  ],
+  sciverseRead: ['读取文献正文', 'Read document text'],
+  sciverseRelations: ['查询论文的引用关系和相关工作', 'Look up paper citations and related work'],
+  sciverseResource: ['下载图表或论文源文件', 'Download a figure or original paper file'],
+  sciverseCollectionOption: [
+    '数据集合，可选 papers（论文）、authors（作者）或 sources（期刊等发表来源），默认 papers',
+    'Choose papers, authors, or sources (journals and other publication venues), default papers',
+  ],
+  sciverseSamplesOption: ['附带枚举字段的样本值', 'Include sample values for enum fields'],
+  sciverseDoiOption: ['按 DOI 精确筛选，仅用于 papers', 'Filter by exact DOI, papers only'],
+  sciverseYearFromOption: [
+    '最早发表年份，含该年，仅用于 papers',
+    'Earliest publication year, inclusive, papers only',
+  ],
+  sciverseYearToOption: [
+    '最晚发表年份，含该年，仅用于 papers',
+    'Latest publication year, inclusive, papers only',
+  ],
+  sciverseFieldsOption: [
+    '返回字段名，逗号分隔，如 title,doi。可选字段见同一集合的 catalog，省略时使用默认字段',
+    'Comma-separated return fields, e.g. title,doi. See the same collection’s catalog for selectable fields. Omit for default fields',
+  ],
+  sciverseFiltersOption: [
+    '筛选条件的 JSON 数组，每项必填 field 和 value，可选 operator。operator 默认为 FILTER_OP_EQ。可筛选字段和算子见同一集合的 catalog',
+    'JSON array of filters. Each requires field and value, with optional operator. The default operator is FILTER_OP_EQ. See the same collection’s catalog for filterable fields and operators',
+  ],
+  sciverseSortOption: [
+    '排序规则的 JSON 数组，每项必填 field，可选 order。order 默认为 SORT_ORDER_DESC 降序排列。升序设为 SORT_ORDER_ASC。可排序字段见同一集合的 catalog',
+    'JSON array of sort rules. Each requires field, with optional order. The default order is SORT_ORDER_DESC for descending. Use SORT_ORDER_ASC for ascending. See the same collection’s catalog for sortable fields',
+  ],
+  sciversePageOption: ['页码，默认 1', 'Page number, default 1'],
+  sciverseSearchPageOption: [
+    '页码，默认 1。按页码最多查看前 10000 条结果。有下一页游标时，用 --cursor 续页',
+    'Page number, default 1. Page-number pagination is limited to the first 10000 results. Use --cursor to continue if a next cursor is available',
+  ],
+  sciverseSearchLimitOption: ['每页结果数 1–200，默认 10', 'Results per page (1–200), default 10'],
+  sciverseRelationsLimitOption: [
+    '每页关系条数 1–200，默认 25',
+    'Relations per page (1–200), default 25',
+  ],
+  sciverseCursorOption: [
+    '下一页游标，JSON 中为 data.next_cursor。续页时须使用与上一页相同的检索条件和 --limit，--page 可省略或设为 1',
+    'Next cursor, data.next_cursor in JSON. Use the same search settings and --limit as on the previous page. Omit --page or set it to 1',
+  ],
+  sciverseRelaxOption: [
+    '允许服务端放宽中日韩关键词的匹配条件',
+    'Allow the server to broaden keyword matching for Chinese, Japanese, and Korean',
+  ],
+  sciverseFreshnessOption: [
+    '提高近期发表论文的排名，可选 NONE（不加权）、MILD（轻度加权）或 STRONG（较强加权），默认 NONE',
+    'Boost recently published papers. Choose NONE (off), MILD, or STRONG, default NONE',
+  ],
+  sciverseImpactOption: [
+    '提高高被引论文的排名，可选 NONE（不加权）、MILD（轻度加权）或 STRONG（较强加权），默认 NONE',
+    'Boost highly cited papers. Choose NONE (off), MILD, or STRONG, default NONE',
+  ],
+  sciverseAffinityOption: [
+    '提高与查询同语种的论文排名，可选 NONE（不加权）、MILD（轻度加权）或 STRONG（较强加权），默认 NONE',
+    'Boost papers in the query language. Choose NONE (off), MILD, or STRONG, default NONE',
+  ],
+  sciverseSemanticFiltersOption: [
+    '以筛选字段为键的 JSON 对象，如 \'{"lang":"en"}\'。用 doc_id 限定文献，可传 search 返回的单个 ID 或数组，空数组返回空结果。其他筛选会保留缺少对应字段的片段。字段及取值见 REST 的 filters 字段表 https://sciverse.opendatalab.com/docs/sciverse/api/agentic-search',
+    'JSON filter object, e.g. \'{"lang":"en"}\'. Limit documents with doc_id, using an ID or array of IDs from search. An empty doc_id array returns no hits. Other filters keep passages missing the filter field. For fields and values, see the REST filters table at https://sciverse.opendatalab.com/docs/sciverse/api/agentic-search',
+  ],
+  sciverseSubQueriesOption: [
+    '为原问题生成 0–4 个改写查询，默认 0，不改写',
+    'Generate 0–4 rewrites of the question, default 0 for no rewrites',
+  ],
+  sciverseTopKOption: [
+    '请求返回的片段数 1–100，默认 10。--sub-queries 为 0 时最多返回约 50 个片段',
+    'Requested passages (1–100), default 10. The server returns at most about 50 when --sub-queries is 0',
+  ],
+  sciverseOffsetOption: [
+    '正文起始位置，按 Unicode 码点计，默认 0。可传 semantic 命中的 offset。续读用「下一段偏移」，JSON 中 data.more 为 true 时取 data.next_offset',
+    'Start position in Unicode code points, default 0. Use a semantic hit’s offset, or Next offset to continue. In JSON, continue with data.next_offset when data.more is true',
+  ],
+  sciverseReadLimitOption: [
+    '每段读取的 Unicode 码点数上限，范围 1–524288，默认 4096',
+    'Maximum segment length in Unicode code points (1–524288), default 4096',
+  ],
+  sciverseFullOption: [
+    '一次请求全文，不能与 --offset 或 --limit 并用',
+    'Request the full text in one call. Cannot be combined with --offset or --limit',
+  ],
+  sciverseRelationOption: [
+    '论文关系类型，可选 citations（引用本文的论文）、references（本文的参考文献）或 related-works（相关工作），默认 citations',
+    'Paper relationship type. Choose citations (papers citing this work), references (works cited by this paper), or related-works, default citations',
+  ],
+  sciverseResourceTypeOption: [
+    '下载类型，可选 image（图表）或 file（论文源文件），默认 image。file 要求账号拥有 internal 角色',
+    'Download type. Choose image (figures) or file (paper source files), default image. The file mode requires the internal account role',
+  ],
+  sciverseOutputOption: ['下载文件的保存路径，必填', 'Required path for the downloaded file'],
+  sciverseSearchQueryArgument: [
+    '元数据检索词，可省略。加权仅用于 papers 集合的关键词检索，不能与 --sort 或 --cursor 并用',
+    'Optional metadata search terms. Boosting requires a keyword query in papers and cannot be combined with --sort or --cursor',
+  ],
+  sciverseSemanticQueryArgument: [
+    '自然语言问题，最多 4096 个 Unicode 码点',
+    'Natural-language question, up to 4096 Unicode code points',
+  ],
+  sciverseDocIdArgument: [
+    '文献的 doc_id，取自 search 或 semantic 结果',
+    'The doc_id returned by search or semantic',
+  ],
+  sciverseUniqueIdArgument: [
+    '目标论文的 unique_id，取自 search 结果',
+    'The target paper’s unique_id from a search result',
+  ],
+  sciverseResourceArgument: [
+    'image 用 read 正文中的图表相对路径，file 用 search 返回的论文 doc_id',
+    'For image, use the relative figure path from read. For file, use the paper’s doc_id from search',
+  ],
+
+  sciverseInvalidOption: ['参数不能为空或纯空白', 'The argument must not be empty or whitespace'],
+  sciverseInteger: ['参数必须是整数', 'Use an integer'],
+  sciverseIntegerRange: ['参数必须是允许范围内的整数', 'Use an integer in the allowed range'],
+  sciverseNonnegativeInteger: ['参数必须是非负整数', 'Use a nonnegative integer'],
+  sciversePositiveInteger: ['参数必须是正整数', 'Use a positive integer'],
+  sciverseEnum: ['不支持此参数值', 'Unsupported option value'],
+  sciverseJson: ['参数必须是有效的 JSON，数值必须有限', 'Use valid JSON with finite numbers'],
+  sciverseFiltersArray: [
+    '筛选条件须为 JSON 对象数组，每项必填 field 和 value，可选 operator',
+    'Use a JSON array of filters. Each requires field and value, with optional operator',
+  ],
+  sciverseSortArray: [
+    '排序规则须为 JSON 对象数组，每项必填 field，可选 order',
+    'Use a JSON array of sort rules. Each requires field, with optional order',
+  ],
+  sciverseFilterObject: [
+    '语义检索的筛选条件必须是 JSON 对象',
+    'Semantic filters must be a JSON object',
+  ],
+  sciverseDocFilter: [
+    'doc_id 须为由 64 个小写十六进制字符组成的字符串，或此类字符串的数组',
+    'doc_id must be a 64-character lowercase hexadecimal string or an array of such strings',
+  ],
+  sciversePapersOption: [
+    '此选项仅适用于 --collection papers',
+    'This option requires --collection papers',
+  ],
+  sciverseCursorPage: [
+    '用 --cursor 续页时，--page 须省略或设为 1',
+    'When using --cursor, omit --page or set it to 1',
+  ],
+  sciverseShallowPage: [
+    '按页码最多查看前 10000 条结果。请减小 --page 或 --limit。有下一页游标时，用 --cursor 续页',
+    'Page numbers cover up to the first 10000 results. Reduce --page or --limit. Use --cursor to continue if a next cursor is available',
+  ],
+  sciverseYears: ['--year-from 不能晚于 --year-to', '--year-from must not be later than --year-to'],
+  sciverseBoostConflict: [
+    '加权需要检索词，不能与 --sort 或 --cursor 并用',
+    'Boosting requires search terms and cannot be combined with --sort or --cursor',
+  ],
+  sciverseQueryLength: [
+    '语义查询不得超过 4096 个 Unicode 码点',
+    'Use at most 4096 Unicode code points for the semantic query',
+  ],
+  sciverseFullConflict: [
+    '--full 不能与 --offset 或 --limit 并用',
+    '--full cannot be combined with --offset or --limit',
+  ],
+  sciverseOutputRequired: [
+    '下载资源时必须指定 --output PATH',
+    'Specify --output PATH to download a resource',
+  ],
+  sciverseResourcePath: [
+    '图表必须使用正文中的相对路径',
+    'Use the relative figure path from the document',
+  ],
+  sciverseResponse: ['SciVerse 返回了无效响应', 'SciVerse returned an invalid response'],
+  sciverseInvalidResource: [
+    'SciVerse 返回的下载内容不完整或格式无效',
+    'SciVerse returned an incomplete or invalid download',
+  ],
+  sciverseNoPassages: ['SciVerse 未找到匹配的文献片段', 'SciVerse found no matching passages'],
+  sciverseReadUnavailable: [
+    'SciVerse 未返回可读取的正文',
+    'SciVerse returned no readable document text',
+  ],
+  sciversePaperNotFound: ['SciVerse 未找到目标论文', 'SciVerse could not find the target paper'],
+  sciverseResourceNotFound: [
+    'SciVerse 未找到请求的资源',
+    'SciVerse could not find the requested resource',
+  ],
+  sciverseArgument: ['SciVerse 拒绝了请求参数', 'SciVerse rejected the request parameters'],
+  sciverseAuth: [
+    'SciVerse 鉴权失败，请检查 API Key',
+    'SciVerse authentication failed. Check the API key',
+  ],
+  sciverseAccess: [
+    '当前 SciVerse 账号无权访问请求的字段或资源',
+    'The SciVerse account lacks access to the requested field or resource',
+  ],
+  sciverseRate: [
+    'SciVerse 请求达到频率或配额限制。请在限制解除后重试',
+    'SciVerse rate or quota limit reached. Try again after the limit resets',
+  ],
+  sciverseUpstream: ['SciVerse 请求失败', 'SciVerse request failed'],
+  sciverseNetwork: [
+    '无法连接 SciVerse 或接收其响应',
+    'Could not connect to SciVerse or receive its response',
+  ],
+
+  sciverseMatchesLabel: ['命中数', 'Matches'],
+  sciverseRelationsTotalLabel: ['关系总数', 'Total relations'],
+  sciverseAtLeast: ['至少', 'At least'],
+  sciversePageLabel: ['页码', 'Page'],
+  sciverseSourcePageLabel: ['原文页码', 'Source page'],
+  sciverseNextCursorLabel: ['下一页游标', 'Next cursor'],
+  sciverseRelaxed: ['服务端已放宽关键词匹配', 'The server expanded keyword matching'],
+  sciverseVenueLabel: ['发表来源', 'Venue'],
+  sciverseAbstractLabel: ['摘要', 'Abstract'],
+  sciverseNextOffsetLabel: ['下一段偏移', 'Next offset'],
+  sciverseEnd: ['已读到正文末尾', 'End of document'],
+  sciverseCitationsLabel: ['引用本文的论文', 'Papers citing this work'],
+  sciverseReferencesLabel: ['本文的参考文献', 'References'],
+  sciverseRelatedWorksLabel: ['相关工作', 'Related work'],
+  sciverseCollectionLabel: ['数据集合', 'Collection'],
+  sciverseCatalogFieldsLabel: ['元数据字段', 'Metadata fields'],
+  sciverseCatalogUsage: [
+    '在同一数据集合的 `sciverse search` 中，用 `--filters` 筛选记录、`--sort` 排序、`--fields` 选择返回字段。',
+    'For `sciverse search` in this collection, use `--filters` to filter records, `--sort` to order results, and `--fields` to select returned fields.',
+  ],
+  sciverseFieldTypeLabel: ['类型', 'Type'],
+  sciverseDefaultFieldLabel: ['默认返回', 'Returned by default'],
+  sciverseFilterableLabel: ['可筛选', 'Filterable'],
+  sciverseSortableLabel: ['可排序', 'Sortable'],
+  sciverseSearchableLabel: ['可按关键词匹配', 'Keyword searchable'],
+  sciverseProjectableLabel: ['可用 `--fields` 指定', 'Selectable with `--fields`'],
+  sciverseUnprojectableLabel: ['不可用 `--fields` 指定', 'Unavailable in `--fields`'],
+  sciverseFilterOperatorsLabel: ['筛选算子', 'Filter operators'],
+  sciverseSamplesLabel: ['样本值', 'Sample values'],
+  sciverseSearchTimeLabel: ['服务端检索耗时', 'Server search time'],
+  sciverseResourceBytesLabel: ['字节数', 'Bytes'],
+  sciverseContentBytesLabel: ['返回的正文字节数', 'Text bytes returned'],
+  sciverseScoringModelLabel: ['片段评分模型', 'Passage scoring model'],
 } satisfies Record<string, readonly [string, string]>;
 
 export type MessageKey = keyof typeof messages;

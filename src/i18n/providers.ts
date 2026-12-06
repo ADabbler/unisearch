@@ -6,6 +6,7 @@ const names: Record<Provider, string> = {
   model: 'Model',
   exa: 'Exa',
   ctx7: 'Context7',
+  sciverse: 'SciVerse',
   anysearch: 'AnySearch',
   tavily: 'Tavily',
   firecrawl: 'Firecrawl',
@@ -27,11 +28,11 @@ export function sourceLabel(provider: Provider, language: Language): string {
   return `${text(language, 'sourceLabel')}${colon(language)}${providerName(provider, language)}`;
 }
 
-export function operationName(operation: string, language: Language, provider?: Provider): string {
-  if (provider === 'ctx7' && operation === 'search') return text(language, 'ctx7SearchLabel');
+export function operationName(operation: string, language: Language): string {
   if (language === 'en') return operation;
   const names: Record<string, string> = {
     search: '搜索',
+    catalog: '字段目录',
     fetch: '网页读取',
     extract: '正文提取',
     scrape: '单页抓取',

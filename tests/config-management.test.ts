@@ -134,6 +134,7 @@ test('Configuration sections and providers share display order without reorderin
     'anysearch',
     'tinyfish',
     'deepseek',
+    'sciverse',
   ];
   const model = {
     fallback_models: [{ id: 'backup-b' }, { id: 'backup-a' }],

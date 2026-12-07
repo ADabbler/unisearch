@@ -1,6 +1,7 @@
 name: Bug report
 description: Report unexpected behavior in UniSearch.
 labels: [bug]
+type: bug
 body:
   - type: markdown
     attributes:
@@ -9,7 +10,7 @@ body:
     id: reproduction
     attributes:
       label: Steps to reproduce
-      description: Include the command you ran and any settings needed to trigger the issue.
+      description: Include the command you ran and the settings needed to reproduce the issue.
     validations:
       required: true
   - type: textarea
@@ -29,11 +30,11 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Run `unisearch --version` and `node --version` to find the versions.
+      description: List your OS and the output of `unisearch --version` and `node --version`.
       placeholder: |-
+        OS: <name and version>
         UniSearch: <version>
         Node.js: <version>
-        OS: <name and version>
     validations:
       required: true
   - type: textarea

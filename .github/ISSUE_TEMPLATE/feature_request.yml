@@ -1,6 +1,7 @@
 name: Feature request
 description: Suggest a new capability or an improvement to UniSearch.
 labels: [enhancement]
+type: feature
 body:
   - type: textarea
     id: use-case

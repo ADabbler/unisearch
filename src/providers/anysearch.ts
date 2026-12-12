@@ -25,8 +25,8 @@ export const operations: OperationDefinition[] = ['search', 'domains', 'extract'
   }),
 );
 export const requestLimit = 30;
-// Official catalog: anysearch-ai/anysearch-skill, 9b91ee215164de60d61c7d63789c891a1948b039,
-// scripts/shared/constants.json. These names do not restrict online domain queries.
+// REST catalog: https://www.anysearch.com/docs/api-endpoints/v1-sub-domains
+// These names do not restrict online domain queries.
 export const rootDomains: readonly string[] = [
   'general',
   'resource',
@@ -36,7 +36,6 @@ export const rootDomains: readonly string[] = [
   'legal',
   'health',
   'business',
-  'security',
   'ip',
   'code',
   'energy',
@@ -45,6 +44,7 @@ export const rootDomains: readonly string[] = [
   'travel',
   'film',
   'gaming',
+  'cybersecurity',
 ];
 export type CatalogData = {
   provider: 'anysearch';

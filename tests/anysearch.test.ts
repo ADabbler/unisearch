@@ -121,10 +121,12 @@ test('AnySearch catalog is offline and online domains retain usable parameter de
     UNISEARCH_ANYSEARCH_BASE_URL: '',
   });
   assert.equal(result.exit, 0, result.channels.out);
-  assert.deepEqual(result.json(), {
+  const catalog = result.json();
+  assert.deepEqual(catalog, {
     status: 'success',
     data: { provider: 'anysearch', catalog_source: 'bundled', domains: anysearch.rootDomains },
   });
+  assert.ok(catalog.data.domains.includes('cybersecurity'));
   f.save({ providers: { anysearch: { enabled: false } } });
   assert.equal((await f.run(['anysearch', 'domains'])).exit, 3);
   assert.equal(f.calls.length, 0);

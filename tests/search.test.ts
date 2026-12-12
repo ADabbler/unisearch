@@ -244,11 +244,12 @@ test('Model config management stores typed tools and independent efforts and rej
   const root = temporary(t);
   const file = join(root, 'config.json');
   const config = context(root, { UNISEARCH_CONFIG_PATH: file, UNISEARCH_LANG: 'en' });
+  const fallbacks = [{ id: 'primary', effort: 'low' }, { id: 'primary' }, { id: 'backup' }];
   for (const [key, value] of [
     ['base_url', 'https://fixture.example/v1'],
     ['model.id', 'primary'],
     ['model.effort', 'high'],
-    ['fallback_models', '[{"id":"primary","effort":"low"},{"id":"backup"}]'],
+    ['fallback_models', JSON.stringify(fallbacks)],
     ['tools', '["web_search",{"type":"custom_hosted","nested":{"flag":true}}]'],
     ['protocol', 'chat-completions'],
     ['stream', 'true'],
@@ -274,28 +275,19 @@ test('Model config management stores typed tools and independent efforts and rej
     assert.equal(JSON.parse(channels.out).data.source, 'config');
   }
   const original = readFileSync(file, 'utf8');
-  for (const [key, value] of [
-    ['model.effort', 'low'],
-    ['fallback_models', '[{"id":"primary","effort":"high"}]'],
-    ['tools', '["web_search",{"type":"web_search"}]'],
+  for (const args of [
+    ['set', 'providers.model.model.effort', 'low'],
+    ['unset', 'providers.model.model.effort'],
+    ['set', 'providers.model.fallback_models', '[{"id":"primary","effort":"high"}]'],
+    ['set', 'providers.model.tools', '["web_search",{"type":"web_search"}]'],
   ]) {
-    assert.equal(
-      await createCli('test', { config, channels: capture() }).run([
-        'config',
-        'set',
-        `providers.model.${key}`,
-        value,
-      ]),
-      2,
-    );
+    const cli = createCli('test', { config, channels: capture() });
+    assert.equal(await cli.run(['config', ...args]), 2);
     assert.equal(readFileSync(file, 'utf8'), original);
   }
   const channels = capture();
   assert.equal(await createCli('test', { config, channels }).run(['config', 'list']), 0);
-  assert.deepEqual(JSON.parse(channels.out).data.values.providers.model.fallback_models, [
-    { id: 'primary', effort: 'low' },
-    { id: 'backup' },
-  ]);
+  assert.deepEqual(JSON.parse(channels.out).data.values.providers.model.fallback_models, fallbacks);
 });
 
 test('Root search help, scalar validation and all selected prerequisites fail locally with zero requests', async (t) => {

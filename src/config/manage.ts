@@ -15,6 +15,7 @@ import {
   providers,
   putValue,
   redact,
+  validate,
   valueAt,
   within,
 } from './fields.js';
@@ -99,14 +100,16 @@ export function validateConfigChanges(
       'providers.model.fallback_models',
     ].includes(key),
   );
-  if (identity) {
-    const duplicate = resolveField(
-      values,
-      {},
-      fieldAt('providers.model.fallback_models'),
-    ).problems.find((problem) => problem.message === 'modelDuplicateCandidate');
-    if (duplicate) throw new AppError('INVALID_ARGUMENT', duplicate.message, { field: identity });
-  }
+  if (!identity) return;
+  const fallbacks = fieldAt('providers.model.fallback_models');
+  const duplicate = resolveField(values, {}, fallbacks).problems.find(
+    (problem) => problem.message === 'modelDuplicateCandidate',
+  );
+  if (!duplicate) return;
+  const unset = valueAt(values, identity) === undefined;
+  // Unsetting a primary field cannot create duplicates within the fallback list itself.
+  if (unset && validate(fallbacks, valueAt(values, fallbacks.path))) return;
+  throw new AppError('INVALID_ARGUMENT', duplicate.message, { field: identity });
 }
 
 export function prepareMutation(
@@ -155,7 +158,7 @@ export function prepareMutation(
       }
     }
   }
-  if (setting || changed) validateConfigChanges(document.values, values, setting ? [key] : []);
+  if (setting || changed) validateConfigChanges(document.values, values, [key]);
   const data: JsonObject = {
     ...(known ? { key } : {}),
     ...(field ? { value: redact(field, value!) } : {}),

@@ -114,7 +114,9 @@ class CliCommand extends Command {
   }
 
   override createCommand(name?: string): Command {
-    return new CliCommand(this.language, this.select, name);
+    const command = new CliCommand(this.language, this.select, name).version(this.version()!);
+    command.options.find((option) => option.long === '--version')!.hideHelp();
+    return command;
   }
 
   override parseOptions(args: string[]) {
@@ -295,6 +297,8 @@ export function createCli(version: string, options: CliOptions = {}) {
   )
     .description(text('en', 'description'))
     .version(`unisearch ${version}`, '-V, --version', text('en', 'version'))
+    // Let the selected command consume its option values before interpreting version flags.
+    .enablePositionalOptions()
     .configureOutput({
       writeOut: (value) => {
         info += value;

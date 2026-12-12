@@ -12,6 +12,13 @@ export class TerminalHelp extends Help {
     return wrapText(value, width);
   }
 
+  override subcommandTerm(command: Command): string {
+    const term = super.subcommandTerm(command);
+    // Commander counts the hidden version flag when adding the options placeholder.
+    const hasVisibleOptions = command.options.some((option) => !option.hidden);
+    return hasVisibleOptions ? term : term.replace(' [options]', '');
+  }
+
   override formatItem(term: string, termWidth: number, description: string, helper: Help): string {
     const width = this.helpWidth ?? 80;
     const alignedTermWidth = Math.max(termWidth, 13);

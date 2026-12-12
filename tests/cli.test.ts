@@ -21,7 +21,13 @@ test('Bare root, help aliases, and version follow Commander without configuratio
     outputs.push(channels.out);
   }
   assert.ok(outputs.every((value) => value === outputs[0]));
-  for (const args of [['-V'], ['--version'], ['--help', '--version'], ['--version', '--help']]) {
+  for (const args of [
+    ['-V'],
+    ['--version'],
+    ['--help', '--version'],
+    ['--version', '--help'],
+    ['sciverse', 'resource', '-V'],
+  ]) {
     const channels = capture();
     const config = context(root, { UNISEARCH_LANG: 'bad', UNISEARCH_CONFIG_PATH: '' });
     assert.equal(await createCli('1.2.3', { channels, config }).run(args), 0);
@@ -73,6 +79,8 @@ test('All help pages fit terminal columns in both languages without losing conte
         assert.equal(channels.err, '', label);
         const lines = channels.out.split('\n');
         assert.ok(lines[0].includes(usage), label);
+        if (command.name() === 'config')
+          assert.match(channels.out, /^\s*set\s+<KEY>\s+<VALUE>/m, label);
         for (const line of lines) {
           assert.ok(stringWidth(line) <= columns, `${label}: ${line}`);
           assert.doesNotMatch(line, /^\s*[。！？；，、：）》】」』”’〉〕｝\]})]/u, label);

@@ -425,10 +425,10 @@ test('CLI search preserves default highlights and service controls; v3 hints rea
   assert.deepEqual(url.searchParams.getAll('library'), ['one', 'two']);
   assert.equal(url.searchParams.get('language'), 'Ruby');
   assert.equal(url.searchParams.get('version'), '2');
-  await run(['ctx7', 'fetch', 'https://example.org', '--query', 'question', '--tokens', '100']);
+  await run(['ctx7', 'fetch', 'https://example.org', '--query', '--version', '--tokens', '100']);
   const fetched = new URL(calls.at(-1)!.path, base);
   assert.equal(fetched.pathname, '/v3/fetch');
-  assert.equal(fetched.searchParams.get('query'), 'question');
+  assert.equal(fetched.searchParams.get('query'), '--version');
   assert.equal(fetched.searchParams.get('tokens'), '100');
   await run(['ctx7', 'docs', '/example/lib', 'q', '--language', 'Python']);
   assert.equal(new URL(calls.at(-1)!.path, base).searchParams.get('language'), 'Python');

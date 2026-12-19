@@ -52,13 +52,11 @@ unisearch setup
 
 ## 首次搜索
 
-以下示例仅使用 Exa。先在 `setup` 中配置 Exa 的 API Key，无需配置模型：
+使用当前配置搜索网页。
 
 ```sh
-unisearch search 'Node.js 24 LTS release schedule' --sources exa
+unisearch search 'Node.js 24 LTS release schedule'
 ```
-
-`--sources` 指定本次搜索的来源。省略时使用 `search.providers` 配置的来源列表；默认列表仅包含 `model`，需要完成模型配置。
 
 使用 `unisearch fetch URL` 读取网页，使用 `unisearch map URL` 发现站内链接。全部命令见 `unisearch --help`，选源规则、失败处理和退出码见[设计概览](docs/zh-CN/design.md)。
 
@@ -82,37 +80,39 @@ config:
     themeVariables:
         fontSize: 14px
     flowchart:
-        nodeSpacing: 32
-        rankSpacing: 32
-        padding: 10
+        nodeSpacing: 28
+        rankSpacing: 24
+        padding: 8
         diagramPadding: 4
         minNodeWidth: 0
-        wrappingWidth: 192
+        wrappingWidth: 212
         curve: bumpY
 ---
 flowchart TD
-    accTitle: Agent 如何按需了解并使用 UniSearch
-    skill("<b>阅读 UniSearch Skill</b><br/>了解大致用法") --> entry{"选择<br/>使用方式"}
-    skill -.->|按需了解配置| status("unisearch status --json<br/>查看本地配置状态")
+    accTitle: Agent 如何按需了解配置、选择服务并执行检索
+    skill("<b>阅读 UniSearch Skill</b><br/>了解各命令的用途") --> entry{"检索<br/>方式"}
+    skill -.-> status("<b>按需查看选源设置和服务状态</b><br/>unisearch status --json")
     status --> entry
 
-    entry -->|需要 Agent 选服务商| guide("阅读 Skill 的服务商指南")
-    entry -->|已配置自动选源| auto("unisearch search QUERY<br/>--auto")
+    entry --> search("<b>常规网页搜索</b><br/>unisearch search QUERY")
+    search ---> sources("<b>UniSearch 按配置选源</b><br/>使用固定来源列表<br/>或根据查询自动选择来源")
 
-    guide --> run("运行选定的命令")
-    guide -.->|需要了解参数| help("相关命令 --help<br/>查看可用参数")
+    entry --> choose("<b>指定来源或使用特定功能</b><br/>Agent 选择服务和命令<br/>按需查阅 Skill 的服务商指南")
+    choose --> run("<b>执行选定的命令</b><br/>例如，单独使用模型搜索<br/>或与其他来源并行检索")
+    choose -.-> help("<b>按需确认参数</b><br/>查看命令的 --help")
     help --> run
 
-    run & auto --> review("<b>检查结果</b><br/>确认状态、来源和错误<br/>按需读取原文")
+    sources & run --> review("<b>检查状态、来源和错误</b><br/>按需阅读原文")
 
+    linkStyle default stroke:#788CA3,stroke-width:1.5px;
     classDef shared fill:#EAF1FA,stroke:#8DA5C1,color:#17324C;
     classDef neutral fill:#F5F8FC,stroke:#A1B3C8,color:#243D56;
     classDef agent fill:#E8F3FC,stroke:#80ACD3,color:#1A4264;
-    classDef automatic fill:#E5F4EF,stroke:#7DB4A5,color:#1B5646;
+    classDef configured fill:#E5F4EF,stroke:#7DB4A5,color:#1B5646;
     class skill,entry,review shared;
-    class status neutral;
-    class guide,help,run agent;
-    class auto automatic;
+    class status,help neutral;
+    class choose,run agent;
+    class search,sources configured;
 ```
 
 ## 升级与卸载

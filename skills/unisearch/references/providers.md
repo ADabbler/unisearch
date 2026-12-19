@@ -1,64 +1,77 @@
 # Provider guide
 
-## Search
+## Web search sources
 
-General web search can discover news, papers, and documentation. Choose specialized modes when their source scope or result format helps the task.
+These IDs work with `unisearch search QUERY --sources IDS`. The provider-specific flags below belong to dedicated commands. Check `unisearch <service> search --help` for options.
 
-- `model`: Search and information synthesis through the configured model, returning findings and available references. Retrieval scope depends on the search tools available to the configured model.
-- `exa`: Semantic and natural-language discovery of research, technical documentation, companies, and products. Categories include companies, scholarly publications, news, personal sites, financial reports, and people. Returns ranked links, titles, and query-relevant excerpts.
-- `tavily`: Factual lookup and source discovery across general, news, or finance topics. Returns links and relevant snippets or summaries. Supports date and domain filters, language preference, and cache freshness controls.
-- `firecrawl`: General web discovery, research websites and PDFs, a developer index for repository material and documentation, or US federal, state, and local government publications. Returns relevant passages when available, otherwise summaries. The default search country is US.
-- `jina`: Web, news, or image discovery returning result links and descriptions.
-- `zhipu`: Web discovery returning linked titles and summaries. See engine selection below.
-- `zhipu-mcp`: Web search through GLM Coding Plan, returning result links and summaries.
-- `anysearch`: General search routes by intent, combines sources, and reranks results. Returns links and available snippets or cleaned content. Dedicated commands also support vertical search through discovered tags and parameters.
-- `tinyfish`: Web, news, or research-paper search with structured titles, links, and snippets. Paper results may include authors, venue, year, and citation counts. Supports location, language, and paper-year conditions; the default locale is US/en.
-- `deepseek`: Multilingual web retrieval with query-focused long summaries, links, and provider-supplied authority and rerank scores. Supports `site:`, `lang:`, `after:`, and `before:` query operators; queries are limited to 128 Unicode characters.
-- `sciverse`: Paper search by keyword or DOI and passage search for research questions.
+| ID | When to use it |
+|---|---|
+| `model` | Research a question, compare findings, and summarize the evidence with available references. Some models also support searching X posts and threads. |
+| `exa` | Find ranked links and excerpts by meaning. Categories include companies, scholarly publications, news, personal sites, financial reports, and people. |
+| `tavily` | Find general, news, or finance sources with snippets or summaries. Supports date and domain filters, language preference, and cache freshness controls. |
+| `firecrawl` | Find passages or summaries from the web, research sites, PDFs, developer resources, or US government publications. The default search country is US. |
+| `jina` | Find web pages, news, or images with links and descriptions. |
+| `zhipu` | Retrieve linked titles and summaries using the configured platform's search engine. |
+| `zhipu-mcp` | Retrieve web links and summaries through GLM Coding Plan. |
+| `anysearch` | Combine and rerank sources by query intent, or search a specific domain using tags. |
+| `tinyfish` | Find web pages, news, or papers by location and language. Use `--search-type research_paper` for publication-year filters and metadata such as authors, venue, and citation counts. |
+| `deepseek` | Get multilingual summaries with authority and rerank scores. Supports `site:`, `lang:`, `after:`, and `before:`. Limit queries to 128 Unicode code points. |
 
-Exa's `auto` mode balances quality and speed; `lite` uses indexed page content for low-latency search, without fetching pages live. `deep-lite` and `deep` offer lightweight and comprehensive research respectively.
+### Search modes
 
-Tavily's `basic` balances relevance and latency; `advanced` prioritizes detailed, high-precision retrieval at higher latency. `fast` prioritizes lower latency, and `ultra-fast` minimizes latency and returns one NLP summary per URL. Each search request costs 2 Tavily API credits with `advanced`, or 1 with `basic`, `fast`, or `ultra-fast`.
-
-Firecrawl's `research` category returns pages from research websites. For structured paper metadata, consider SciVerse or TinyFish's paper search. Combine `research` and `pdf` when both scopes are useful; use `developer` or `gov` alone. Their filter and content restrictions are documented in `--help`.
+- Exa's `--search-type auto` balances quality and speed within Exa. `lite` uses indexed content without live page fetching. `deep-lite` and `deep` offer lightweight and more extensive research.
+- Tavily's `basic` balances relevance and latency. `fast` favors speed and `ultra-fast` returns one summary per URL. These modes cost one credit per search. `advanced` prioritizes relevance and costs two.
+- Firecrawl's `research` finds research pages. For structured paper records, use SciVerse or TinyFish. Combine `research` with `pdf` when useful. Use `developer` or `gov` alone, without page text or filters.
 
 ### AnySearch vertical search
 
-Use `unisearch anysearch domains` to find an unknown domain, then `unisearch anysearch domains DOMAIN` to discover its full tags and parameter definitions. Check conditional requirements as well as required fields. Reuse known definitions; general search needs no domain discovery.
+For general search, skip domain discovery. For a specialized search, reuse known tags and parameters or look them up as needed.
+
+1. `unisearch anysearch domains` lists the bundled domains offline.
+2. `unisearch anysearch domains DOMAIN` retrieves full tags and parameter definitions online. Check required and conditional fields.
+3. Pass the full tag to `unisearch anysearch search QUERY --tag TAG`. Supply any parameters as a JSON object with `--params`.
 
 ### Zhipu platforms and engines
 
-Read `platform` from the relevant `zhipu` or `zhipu-mcp` entry in `data.services` returned by `unisearch status --json`. For `zhipu`, choose an engine for that platform:
+Read `platform` from the relevant `zhipu` or `zhipu-mcp` entry in `data.services` returned by `unisearch status --json`. Only `unisearch zhipu search` accepts `--engine`.
 
-- `bigmodel`: `search_std` serves everyday web queries at a lower published per-request price than the pro engines. `search_pro` combines multiple engines. `search_pro_sogou` includes Tencent News, Penguin accounts, and Zhihu; `search_pro_quark` uses Quark's web-search source.
-- `zai`: Uses `search-prime`.
+- On `bigmodel`, `search_std` serves everyday queries at a lower published price than the pro engines. `search_pro` combines engines. `search_pro_sogou` includes Tencent News, Penguin accounts, and Zhihu. `search_pro_quark` uses Quark's web search.
+- On `zai`, use `search-prime`.
 
 Engine choice affects supported result counts and filters. Consult `unisearch zhipu search --help` before combining them.
 
 ## Academic literature
 
-Add `--format json` to get the result fields below.
+Use `unisearch sciverse search QUERY` for keywords or `unisearch sciverse search --doi DOI` for an exact DOI. Add `--format json` to read `data.results[]`. Cite the DOI or source URL.
 
-- Find papers by keyword with `unisearch sciverse search QUERY` or by DOI with `unisearch sciverse search --doi DOI`. Read `data.results` and cite papers by DOI or source URL. To check which fields you can filter by, sort by, or return, run `unisearch sciverse catalog --collection COLLECTION` for the same collection.
-- Find passages with `unisearch sciverse semantic QUERY`. Read the passage text in `data.hits[].chunk`. If a `search` result includes `doc_id`, pass it in `--filters '{"doc_id":"DOC_ID"}'` to search within that paper.
-- Read a paper with `unisearch sciverse read DOC_ID`, using the `doc_id` from `search` or `semantic`. To start at a matching passage, pass its `offset` to `--offset`. Read `data.text`. While `data.more` is true, pass `data.next_offset` to `--offset`.
-- Use the paper's `unique_id` from `search` with `unisearch sciverse relations UNIQUE_ID` to find citations or related work. Choose the relationship with `--relation` and read `data.items`. When an item's `id_type` is `sciverse`, use its `id` as the next `UNIQUE_ID`. For `doi`, look up the `id` with `search --doi`.
-- Download a figure with `unisearch sciverse resource 'FIGURE_PATH' --output 'PATH'`. Use the figure's relative path from `data.text` in the `read` result. The command saves the image to `PATH` and prints a download summary.
+- To filter, sort, or select fields, inspect `unisearch sciverse catalog --collection COLLECTION` for the same collection.
+- Keep the search conditions and limit unchanged across pages. With ranking boosts enabled, use `--page`. Otherwise, when `data.next_cursor` is available, pass it to `--cursor` and omit `--page`.
+- To find passages, run `unisearch sciverse semantic QUERY`. To narrow the search to a paper, use its `doc_id` in `--filters '{"doc_id":"DOC_ID"}'`. Read each hit's `chunk` when available.
+- To read the paper, use `unisearch sciverse read DOC_ID`. Take `doc_id` from the paper record or a semantic hit in `data.hits[]`. Pass the hit's `offset` to `--offset` to start at the passage. Read `data.text` and continue with `data.next_offset` while `data.more` is true.
+- To trace citations, use the paper record's `unique_id` with `unisearch sciverse relations UNIQUE_ID`. Choose `--relation citations` for papers citing this work, `references` for works it cites, or `related-works` for similar papers. In `data.items[]`, reuse `id` as a `UNIQUE_ID` when `id_type` is `sciverse`. For `doi`, look it up with `sciverse search --doi`.
+- To download a figure, take its relative path from `data.text` and run `unisearch sciverse resource 'FIGURE_PATH' --output 'PATH'`. The file contains the image. The command prints a download summary.
 
 ## Read pages and discover site links
 
-Use `unisearch fetch URL` for a known page and `unisearch map URL` for site links. Search locates sources; map results still need to be fetched for their content.
+Unified `fetch` and `map` use the configured service order. To use a specific service or read multiple URLs, choose a dedicated command.
 
-- `exa`: Batch URL reading with page text and query-relevant excerpts.
-- `tavily`: Extract page content from multiple URLs with `extract`; discover links within a site with `map`.
-- `firecrawl`: `scrape` for Markdown from dynamic or JavaScript-rendered pages; `map` for site links.
-- `jina`: Reader access to web pages and remote PDFs.
-- `zhipu` / `zhipu-mcp`: Single-page reading through their respective services.
-- `anysearch`: URL content extraction.
-- `tinyfish`: Batch URL reading.
-- `deepseek`: Single-page reading.
+| Task | Command |
+|---|---|
+| Batch page text and optional excerpts | `unisearch exa fetch URL...` |
+| Batch extraction | `unisearch tavily extract URL...` or `unisearch tinyfish fetch URL...` |
+| Markdown from dynamic pages | `unisearch firecrawl scrape URL` |
+| Web pages or remote PDFs | `unisearch jina fetch URL` |
+| Single-page extraction | `unisearch anysearch extract URL` |
+| Single-page reading | `unisearch <service> fetch URL` with `zhipu`, `zhipu-mcp`, or `deepseek` |
+| Site links | `unisearch tavily map URL` or `unisearch firecrawl map URL` |
 
 ## Documentation
 
-- `ctx7`: Library, framework, SDK, and API documentation or code examples, including specific versions; public-page reading focused on a documentation question.
-- `zhipu-mcp`: Documentation questions, directories, and files from supported public GitHub repositories. Start with `unisearch zhipu-mcp docs owner/repo QUERY`; consult group help for `tree` and `read-file`.
+For Context7, keep the actual documentation question in each lookup.
+
+- `ctx7 search` accepts library and version preferences via `--library` and `--library-version`.
+- For `ctx7 docs`, take the matching `id` from `ctx7 library`'s `data.results[]`, including the leading slash. To target a version listed separately in `versions`, append it to the base ID, as in `/owner/repo/v2`.
+- Check the returned library and `data.version` before making version-specific claims. If `data.version.libraries` is present, check each relevant library. An unverified version can return snippets alongside an error.
+- For a known public page, use `unisearch ctx7 fetch URL --query QUERY` to get relevant passages in `data.highlights[]`. For continuous text, omit `--query` and pass `data.next_offset` to `--offset` when available. The two options cannot be combined.
+
+For a public GitHub repository, use `owner/repo` without a leading slash. List files with `unisearch zhipu-mcp tree owner/repo` or inspect a subdirectory with `--path PATH`. Read a file with `unisearch zhipu-mcp read-file owner/repo PATH`.

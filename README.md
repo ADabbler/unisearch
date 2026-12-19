@@ -52,13 +52,11 @@ See [Configuration](docs/en/configuration.md) for all fields, how credentials ar
 
 ## First search
 
-This example uses only Exa. Configure the Exa API key in `setup` first; no model configuration is needed:
+Search the web with your current configuration.
 
 ```sh
-unisearch search 'Node.js 24 LTS release schedule' --sources exa
+unisearch search 'Node.js 24 LTS release schedule'
 ```
-
-`--sources` sets the sources for this search. Without it, the search uses the source list configured in `search.providers`; the default list contains only `model` and requires model settings.
 
 Use `unisearch fetch URL` to read a page and `unisearch map URL` to discover links within a site. `unisearch --help` lists all commands, and the [design overview](docs/en/design.md) explains source selection, failure handling, and exit codes.
 
@@ -82,37 +80,39 @@ config:
     themeVariables:
         fontSize: 14px
     flowchart:
-        nodeSpacing: 32
-        rankSpacing: 32
-        padding: 10
+        nodeSpacing: 28
+        rankSpacing: 24
+        padding: 8
         diagramPadding: 4
         minNodeWidth: 0
-        wrappingWidth: 224
+        wrappingWidth: 264
         curve: bumpY
 ---
 flowchart TD
-    accTitle: How agents learn about and use UniSearch as needed
-    skill("<b>Read the UniSearch Skill</b><br/>Learn the basic workflow") --> entry{"Choose<br/>how to proceed"}
-    skill -.->|Check configuration as needed| status("unisearch status --json<br/>View local configuration")
+    accTitle: How agents check settings, choose providers, and run UniSearch commands
+    skill("<b>Read the UniSearch Skill</b><br/>Learn when to use each command") --> entry{"Search<br/>method"}
+    skill -.-> status("<b>Check settings and services if needed</b><br/>unisearch status --json")
     status --> entry
 
-    entry -->|Agent chooses providers| guide("Read the Skill's provider guide")
-    entry -->|Automatic selection is configured| auto("unisearch search QUERY<br/>--auto")
+    entry --> search("<b>General web search</b><br/>unisearch search QUERY")
+    search ---> sources("<b>UniSearch follows your settings</b><br/>It uses a fixed list or selects sources<br/>based on the query")
 
-    guide --> run("Run the selected command")
-    guide -.->|Need option details| help("Command --help<br/>Review available options")
+    entry --> choose("<b>Specific sources or features</b><br/>Choose sources and a command<br/>Consult the provider guide as needed")
+    choose --> run("<b>Run the selected command</b><br/>For example, run model search alone<br/>or in parallel with other sources")
+    choose -.-> help("<b>Check options if needed</b><br/>Run the command with --help")
     help --> run
 
-    run & auto --> review("<b>Review the result</b><br/>Check status, sources, and errors<br/>Read original pages as needed")
+    sources & run --> review("<b>Check status, sources, and errors</b><br/>Read the original pages as needed")
 
+    linkStyle default stroke:#788CA3,stroke-width:1.5px;
     classDef shared fill:#EAF1FA,stroke:#8DA5C1,color:#17324C;
     classDef neutral fill:#F5F8FC,stroke:#A1B3C8,color:#243D56;
     classDef agent fill:#E8F3FC,stroke:#80ACD3,color:#1A4264;
-    classDef automatic fill:#E5F4EF,stroke:#7DB4A5,color:#1B5646;
+    classDef configured fill:#E5F4EF,stroke:#7DB4A5,color:#1B5646;
     class skill,entry,review shared;
-    class status neutral;
-    class guide,help,run agent;
-    class auto automatic;
+    class status,help neutral;
+    class choose,run agent;
+    class search,sources configured;
 ```
 
 ## Upgrade and uninstall

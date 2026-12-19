@@ -44,10 +44,12 @@
 | -------------------------------- | ------------------------------------------ |
 | `unisearch config path`          | 显示配置文件路径。                         |
 | `unisearch config list`          | 列出已设置的配置项及来源。                 |
-| `unisearch config list --all`    | 列出全部生效配置及来源，包括内置默认值。   |
+| `unisearch config list --all`    | 列出所有字段及其来源，包括没有值的字段。   |
 | `unisearch config get KEY`       | 查看一个配置项或一组配置，含默认值和来源。 |
 | `unisearch config set KEY VALUE` | 设置并保存一个配置项。                     |
 | `unisearch config unset KEY`     | 删除已保存的配置项或整组配置。             |
+
+也可以在 `unisearch config list --all` 返回的 `data.sources` 中查找所有可用的 `KEY`。来源为 `default` 表示使用内置默认值。标为 `unset` 的字段未设置且没有默认值，不会出现在 `data.values` 中。
 
 例如，设置、查询并删除 Exa 的搜索结果数量上限：
 

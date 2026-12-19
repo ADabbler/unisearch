@@ -179,8 +179,8 @@ const messages = {
     'Remove a field or section from the configuration file',
   ],
   configListAllOption: [
-    '显示全部配置项，包含内置默认值',
-    'Show all configuration items, including built-in defaults',
+    '列出全部字段，含默认值，无值时在 data.sources 中标为 unset',
+    'List all fields, including defaults. Fields without a value are marked unset in data.sources',
   ],
   configFieldOrSectionArgument: [
     '配置项或分区的路径，以点分隔，如 providers.exa',

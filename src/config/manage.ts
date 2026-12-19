@@ -32,7 +32,7 @@ export function queryConfig(
   env: NodeJS.ProcessEnv,
   language: Language,
   key?: string,
-  includeDefaults = false,
+  includeAll = false,
 ): JsonObject {
   if (key !== undefined && !knownPath(key)) throw invalidKey(key);
   const { resolved, problems } = inspectConfig(document.values, env, key);
@@ -47,19 +47,15 @@ export function queryConfig(
   }
   const values: JsonObject = {};
   const sources: JsonObject = {};
-  for (const item of resolved.toSorted(
+  for (const { field, source, value } of resolved.toSorted(
     (a, b) =>
       providerRank(a.field.path.split('.')[1] ?? '') -
       providerRank(b.field.path.split('.')[1] ?? ''),
   )) {
-    if (
-      item.value === undefined ||
-      (key === undefined && item.source === 'default' && !includeDefaults)
-    )
-      continue;
-    const path = key ? item.field.path.slice(key.length + 1) : item.field.path;
-    putValue(values, path, redact(item.field, item.value));
-    sources[path] = item.source;
+    if (!includeAll && (source === 'unset' || (!key && source === 'default'))) continue;
+    const path = key ? field.path.slice(key.length + 1) : field.path;
+    sources[path] = source;
+    if (value !== undefined) putValue(values, path, redact(field, value));
   }
   return {
     ...(key ? { key, value: values } : { values }),

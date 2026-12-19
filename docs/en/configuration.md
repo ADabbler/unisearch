@@ -38,16 +38,18 @@ With `unisearch setup`, you can interactively configure service connections and 
 
 Settings can be inspected and changed with `unisearch config`. The [configuration file](#file-location) can also be edited directly.
 
-Replace `KEY` with a field name from the configuration tables below. Dots (`.`) separate nested levels in the configuration file: `providers.exa.search.limit` follows the JSON path `providers` → `exa` → `search` → `limit`.
+Replace `KEY` with a field name from the configuration tables below. Dots (`.`) separate nested levels in the configuration file. For example, `providers.exa.search.limit` follows the JSON path `providers` → `exa` → `search` → `limit`.
 
 | Command                          | Purpose                                                               |
 | -------------------------------- | --------------------------------------------------------------------- |
 | `unisearch config path`          | Show the configuration file path.                                     |
 | `unisearch config list`          | List configured fields and their sources.                             |
-| `unisearch config list --all`    | List all effective settings and sources, including built-in defaults. |
+| `unisearch config list --all`    | List all fields with their sources, including fields without a value. |
 | `unisearch config get KEY`       | Show one field or a group of fields, including defaults and sources.  |
 | `unisearch config set KEY VALUE` | Set and save one setting.                                             |
 | `unisearch config unset KEY`     | Remove a saved setting or group of settings.                          |
+
+You can also find every `KEY` in `data.sources` returned by `unisearch config list --all`. A source of `default` indicates a built-in default. Fields marked `unset` have neither a configured value nor a default and are omitted from `data.values`.
 
 For example, set, inspect, and remove Exa's search result limit:
 

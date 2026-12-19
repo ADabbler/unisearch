@@ -55,7 +55,7 @@ When defaults or service availability are unclear, run `unisearch status --json`
 
 - With no source flags, `search` selects sources automatically if `data.search.routing.enabled` is true. Otherwise it uses `data.search.providers`. Use `--auto` or `--no-auto` to override the mode for one search.
 - Find the provider in `data.services`. If it lists `operations`, check the intended operation's `state`. The classifier has a separate state at `data.search.routing.classifier.state`.
-- Use `unisearch config get KEY` for a field or section. `unisearch config list --all` shows effective settings including defaults and omits fields without values.
+- Use `unisearch config get KEY` for a field or section. `unisearch config list --all` lists every key in `data.sources`. Read effective values, including defaults, from `data.values`. Keys marked `unset` have no value.
 
 ## Read the result
 

@@ -74,14 +74,23 @@ test('Configuration writes use plain confirmations and queries retain types and 
   });
   assert.equal(result.body.data.sources['providers.exa.api_key'], 'UNISEARCH_EXA_API_KEY');
   assert.equal(result.body.data.sources['execution.timeout_seconds'], undefined);
+  assert.equal(result.body.data.sources['providers.model.api_key'], undefined);
   assert.equal(result.body.data.sources['execution.retries'], 'config');
   assert.equal(Object.keys(result.body.data.values.providers).length, 1);
   const all = await f.json(['config', 'list', '--all'], {
     UNISEARCH_EXA_API_KEY: 'fixture-env-credential',
   });
-  assert.equal(all.body.data.values.execution.timeout_seconds, 300);
-  assert.equal(all.body.data.sources['execution.timeout_seconds'], 'default');
-  assert.equal(all.body.data.values.providers.exa.api_key, '[REDACTED]');
+  assert.equal(all.exit, 0);
+  const { sources, values } = all.body.data;
+  assert.deepEqual(new Set(Object.keys(sources)), new Set(fields.map((field) => field.path)));
+  assert.equal(sources['providers.model.api_key'], 'unset');
+  assert.equal(values.providers.model.api_key, undefined);
+  assert.equal(sources['execution.timeout_seconds'], 'default');
+  assert.equal(values.execution.timeout_seconds, 300);
+  assert.equal(sources['execution.retries'], 'config');
+  assert.equal(values.execution.retries, 0);
+  assert.equal(sources['providers.exa.api_key'], 'UNISEARCH_EXA_API_KEY');
+  assert.equal(values.providers.exa.api_key, '[REDACTED]');
   const duplicateAll = await f.json(['config', 'list', '--all', '--all']);
   assert.equal(duplicateAll.exit, 2);
   assert.equal(duplicateAll.body.error.details.option, '--all');

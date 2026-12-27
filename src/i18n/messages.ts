@@ -1583,8 +1583,8 @@ const messages = {
     'Result limit 1–50; uses the configured value if omitted, default 10',
   ],
   deepseekQuestion: [
-    '自然语言问题，用于说明搜索意图（1–128 字符）',
-    'Natural-language question that clarifies search intent (1–128 characters)',
+    '自然语言问题，用于说明搜索意图（1–10000 字符）',
+    'Natural-language question that clarifies search intent (1–10000 characters)',
   ],
   deepseekIncludeDomains: [
     '仅搜索逗号分隔的域名；不支持 *. 子域名与路径',
@@ -1608,8 +1608,8 @@ const messages = {
   ],
 
   deepseekQuestionInvalid: [
-    '问题须非空且不超过 128 个字符',
-    'The question must be nonempty and at most 128 characters',
+    '问题须非空且不超过 10000 个字符',
+    'The question must be nonempty and at most 10000 characters',
   ],
   deepseekLimit: ['数量必须为 1–50 的整数', 'Limit must be an integer from 1 to 50'],
   deepseekDomains: [
@@ -1626,12 +1626,12 @@ const messages = {
     '--after-date must not be later than --before-date',
   ],
   deepseekQueryTooLong: [
-    '查询超过 API 的 128 字符上限；请缩短查询',
-    'The query exceeds the 128-character API limit; shorten the query',
+    '查询超过 API 的 10000 字符上限，请缩短查询',
+    'Shorten the query to fit the API limit of 10000 characters',
   ],
   deepseekQueryLimit: [
-    '查询加上筛选条件后超过 128 个字符。可缩短查询或减少筛选条件',
-    'The query and its filters together exceed 128 characters. Shorten the query or use fewer filters',
+    '查询加上筛选条件后超过 10000 个字符。可缩短查询或减少筛选条件',
+    'The query and its filters together exceed 10000 characters. Shorten the query or use fewer filters',
   ],
   deepseekResponse: ['DeepSeek 返回了无效响应', 'DeepSeek returned an invalid response'],
   deepseekArgument: ['DeepSeek 拒绝了请求参数', 'DeepSeek rejected the request arguments'],

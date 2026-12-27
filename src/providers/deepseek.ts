@@ -58,7 +58,7 @@ export interface FetchRequest extends Connection {
 }
 type Request = SearchRequest | FetchRequest;
 
-const queryLimit = 128;
+const queryLimit = 10_000;
 
 function invalid(key: MessageKey, option: string): never {
   throw new AppError('INVALID_ARGUMENT', key, { option });

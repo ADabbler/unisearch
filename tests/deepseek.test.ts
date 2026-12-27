@@ -111,46 +111,33 @@ test('DeepSeek rejects input that would change query semantics before sending', 
   }
 });
 
-test('DeepSeek reports which options pushed the query past 128 characters', async (t) => {
+test('DeepSeek counts query and question code points separately and reports overflow', async (t) => {
   const f = await fixture(t);
-  const result = await f.run([
-    'deepseek',
-    'search',
-    'a'.repeat(121),
-    '--language',
-    'zh',
-    '--format',
-    'json',
-  ]);
-  assert.equal(result.exit, 2);
-  assert.equal(result.json().error.details.option, '--language');
-  const overQuery = await f.run(['deepseek', 'search', 'a'.repeat(129), '--format', 'json']);
-  assert.equal(overQuery.exit, 2);
-  assert.equal(overQuery.json().error.details.option, 'QUERY');
-  // A query that already overflows is blamed even when a filter is also present.
-  const both = await f.run([
-    'deepseek',
-    'search',
-    'a'.repeat(130),
-    '--language',
-    'zh',
-    '--format',
-    'json',
-  ]);
-  assert.equal(both.json().error.details.option, 'QUERY');
-  // Every given filter is listed, since any of them may be the one to drop.
-  const many = await f.run([
-    'deepseek',
-    'search',
-    'a'.repeat(105),
-    '--language',
-    'zh',
-    '--after-date',
-    '2025-01-01',
-    '--format',
-    'json',
-  ]);
-  assert.equal(many.json().error.details.option, '--language/--after-date');
+  const query = '🔍'.repeat(10_000);
+  const question = '💡'.repeat(10_000);
+  const accepted = await f.run(['deepseek', 'search', query, '--question', question]);
+  assert.equal(accepted.exit, 0);
+  assert.equal(f.calls[0].body?.query, query);
+  assert.equal(f.calls[0].body?.ori_question, question);
+
+  const overLimit = query + 'a';
+  for (const [input, flags, option] of [
+    ['q', ['--question', question + 'a'], '--question'],
+    [query, ['--language', 'zh'], '--language'],
+    [overLimit, [], 'QUERY'],
+    [overLimit, ['--language', 'zh'], 'QUERY'],
+    [
+      'a'.repeat(9_980),
+      ['--language', 'zh', '--after-date', '2025-01-01'],
+      '--language/--after-date',
+    ],
+  ] as const) {
+    const result = await f.run(['deepseek', 'search', input, ...flags, '--format', 'json']);
+    assert.equal(result.exit, 2);
+    assert.equal(result.json().error.code, 'INVALID_ARGUMENT');
+    assert.equal(result.json().error.details.option, option);
+  }
+  assert.equal(f.calls.length, 1);
 });
 
 test('DeepSeek fetch posts only the URL and maps terminal page statuses', async (t) => {

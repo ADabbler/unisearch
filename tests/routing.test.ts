@@ -175,12 +175,17 @@ test('Candidates use actual preparation constraints, skip missing/disabled sourc
   const plan = prepareCombinedSearch('字'.repeat(501), {}, values, {}, 'en');
   assert.deepEqual(
     plan.sources.map((source) => source.provider),
-    ['exa'],
+    ['exa', 'deepseek'],
   );
   assert.equal(plan.routing?.parameters[0].provider, 'exa');
+  const overLimit = '字'.repeat(10_001);
+  assert.deepEqual(
+    prepareCombinedSearch(overLimit, {}, values, {}, 'en').sources.map((source) => source.provider),
+    ['exa'],
+  );
   const providers = values.providers as JsonObject;
   (providers.deepseek as JsonObject).search = { limit: 0 };
-  assert.throws(() => prepareCombinedSearch('字'.repeat(501), {}, values, {}, 'en'), {
+  assert.throws(() => prepareCombinedSearch(overLimit, {}, values, {}, 'en'), {
     code: 'INVALID_CONFIG',
   });
   delete (providers.deepseek as JsonObject).search;

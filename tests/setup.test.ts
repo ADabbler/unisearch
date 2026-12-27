@@ -712,11 +712,17 @@ test('Setup preselects effective choices and preserves existing sources when con
   }
 });
 
-test('XAI setup saves the official URL and tools and retains model, effort and choices when editing', async (t) => {
+test('xAI setup saves Responses despite an environment override and retains edited choices', async (t) => {
   const root = temporary(t);
+  const path = join(root, 'config.json');
+  const values = { providers: { model: { protocol: 'chat-completions' } } };
+  await fs.writeFile(path, JSON.stringify(values));
   const draft = new SetupDraft(
-    { path: join(root, 'config.json'), source: 'default', exists: false, values: {} },
-    context(root, { UNISEARCH_MODEL_ID: 'environment-model' }),
+    { path, source: 'default', exists: true, values },
+    context(root, {
+      UNISEARCH_MODEL_ID: 'environment-model',
+      UNISEARCH_MODEL_PROTOCOL: 'responses',
+    }),
     'en',
   );
   let previews = 0;
@@ -781,11 +787,14 @@ test('XAI setup saves the official URL and tools and retains model, effort and c
   );
   assert.equal(previews, 2);
   assert.deepEqual(modelPlaceholders, ['fixture-model', 'high']);
-  assert.deepEqual(draft.values, {
+  const saved = await applySetup(draft, path, new AbortController().signal);
+  assert.equal(saved.exitCode, 0);
+  assert.deepEqual(JSON.parse(await fs.readFile(path, 'utf8')), {
     language: 'en',
     providers: {
       model: {
         base_url: 'https://api.x.ai/v1',
+        protocol: 'responses',
         tools: ['web_search', 'x_search'],
         model: { id: 'fixture-model', effort: 'high' },
       },

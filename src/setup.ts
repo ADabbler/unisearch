@@ -453,8 +453,11 @@ async function promptServices(draft: SetupDraft, prompts: Prompts): Promise<void
           if (provider === 'model' && mode === 'xai') {
             modelUsesXai = true;
             draft.set(key, xaiBaseUrl);
-            if (draft.current('providers.model.protocol').value !== 'responses')
-              draft.set('providers.model.protocol', 'responses');
+            const protocolKey = 'providers.model.protocol';
+            const effective = draft.current(protocolKey);
+            const withoutEnv = resolveField(draft.values, {}, effective.field);
+            if (effective.value !== 'responses' || withoutEnv.value !== 'responses')
+              draft.set(protocolKey, 'responses');
             draft.set('providers.model.tools', JSON.stringify(xaiTools));
             continue;
           }

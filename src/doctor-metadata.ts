@@ -120,16 +120,18 @@ export function parseMetadata(request: MetadataRequest, value: unknown): JsonObj
   const data = object(body.data, provider, 'data');
   if (!finite(data.remainingCredits)) return invalid(provider, 'data.remainingCredits');
   const quota: JsonObject = { remaining_credits: data.remainingCredits };
+  if (data.planCredits !== undefined) {
+    if (!finite(data.planCredits)) return invalid(provider, 'data.planCredits');
+    quota.plan_credits = data.planCredits;
+  }
   for (const [field, key] of [
-    ['planCredits', 'plan_credits'],
     ['billingPeriodStart', 'billing_period_start'],
     ['billingPeriodEnd', 'billing_period_end'],
   ]) {
     const value = data[field];
-    if (value === undefined) continue;
-    if (field === 'planCredits' ? !finite(value) : typeof value !== 'string' || !value.trim())
-      return invalid(provider, `data.${field}`);
-    quota[key] = value as string | number;
+    if (value === undefined || value === null) continue;
+    if (typeof value !== 'string' || !value.trim()) return invalid(provider, `data.${field}`);
+    quota[key] = value;
   }
   if (data.remainingCredits <= 0)
     throw new AppError('QUOTA_EXCEEDED', 'firecrawlQuota', {

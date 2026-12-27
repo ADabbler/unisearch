@@ -275,7 +275,15 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
     ctx7: { results: [], searchFilterApplied: false },
     anysearch: envelope({ domains: [] }),
     tavily: { key: { usage: 0, limit: null }, account: {} },
-    firecrawl: { success: true, data: { remainingCredits: 3 } },
+    firecrawl: {
+      success: true,
+      data: {
+        remainingCredits: 3,
+        planCredits: 10,
+        billingPeriodStart: null,
+        billingPeriodEnd: null,
+      },
+    },
     jina: jinaEnvelope(jinaPage),
     zhipu: zhipuSearch,
     tinyfish: tinyfishSearch,
@@ -336,6 +344,8 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
     });
     assert.equal(result.json().meta.attempts.length, 1);
     assert.ok(result.json().meta.check.endpoint);
+    if (provider === 'firecrawl')
+      assert.deepEqual(result.json().meta.check.quota, { remaining_credits: 3, plan_credits: 10 });
     if (provider === 'exa')
       assert.deepEqual(call.body, { query: 'UniSearch', numResults: 1, type: 'lite' });
     if (provider === 'ctx7')
@@ -412,6 +422,11 @@ test('Doctor reports quota exhaustion and validates metadata without verbose out
     ],
     ['tavily', { key, account: { plan_limit: null } }, 'INVALID_RESPONSE'],
     ['firecrawl', { success: true, data: { remainingCredits: 0 } }, 'QUOTA_EXCEEDED'],
+    [
+      'firecrawl',
+      { success: true, data: { remainingCredits: 0, billingPeriodEnd: null } },
+      'QUOTA_EXCEEDED',
+    ],
     [
       'firecrawl',
       { success: true, data: { remainingCredits: 1, planCredits: 'bad' } },

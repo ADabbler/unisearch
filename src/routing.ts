@@ -28,51 +28,49 @@ function describe(
   switch (source.provider) {
     case 'model': {
       const types = source.request.tools.map(({ type }) => type as string);
-      const web = types.some((type) => type.includes('web_search') || type === 'google_search');
-      const x = types.includes('x_search');
-      if (web && x)
-        return 'Search and information synthesis using the configured web search and x_search tools. Supports web retrieval and discovery of X posts and threads, returning findings and available references.';
-      if (web)
-        return 'Web retrieval and information synthesis using the configured web search tools, returning findings and available references.';
-      if (x)
-        return 'X post and thread retrieval and information synthesis using the enabled x_search tool, returning findings and available references.';
-      return 'Search and information synthesis through the configured model, returning findings and available references. Retrieval capabilities are provided by the upstream.';
+      const targets: string[] = [];
+      if (types.some((type) => type.includes('web_search') || type === 'google_search'))
+        targets.push('the web');
+      if (types.includes('x_search')) targets.push('X posts and threads');
+      const synthesis =
+        'Investigates questions, compares findings and synthesizes evidence across sources. Returns a written answer with available references.';
+      return targets.length ? `Searches ${targets.join(' and ')}. ${synthesis}` : synthesis;
     }
     case 'exa':
-      return 'Semantic and natural-language web discovery for research, technical documentation, company and product information. Supports general search or company, publication, news, personal-site, financial-report and people categories, with balanced, low-latency or research modes. Returns ranked URLs, titles and query-relevant excerpts.';
+      return 'Finds web pages and technical documentation by meaning even when the wording differs. Returns ranked links and relevant excerpts. Can focus on scholarly publications, companies, people, personal sites, news or financial reports. Offers quick lookups and deeper research.';
     case 'tavily':
-      return 'Web retrieval for factual lookup and source discovery, with general, news and finance topics and selectable search depth. Returns URLs and relevant snippets or summaries.';
+      return 'Looks up facts across the web or focuses on news or finance. Returns links with relevant snippets or summaries. Search depth can favor speed or precision.';
     case 'firecrawl':
-      return 'Web discovery with general search, academic/research websites and PDFs, a developer index for repository material and documentation, or US federal, state and local government publications. Returns query-relevant passages when available, otherwise summaries. The default search country is US.';
+      return 'Finds web pages, research sites and PDFs. Specialized indexes cover repository issues, merged pull requests and documentation, or US government publications including laws and court opinions. Returns links with passages or summaries. Defaults to US search.';
     case 'jina':
-      return 'Web, news or image SERP discovery returning result links and descriptions.';
+      return 'Finds images, web pages or news articles. Returns links and descriptions. Image results can include direct image URLs and dimensions.';
     case 'zhipu': {
       if (source.request.platform === 'zai')
-        return 'Web retrieval through Z.AI Search Prime, returning linked titles and summaries.';
+        return 'Searches the web with Z.AI Search Prime. Returns links and summaries with source names and publication dates when available.';
       const engines = parameters
         ? Object.keys(parameters.questions.engine.criteria)
         : [source.request.body.search_engine as string];
       const descriptions: Record<string, string> = {
-        search_std: 'search_std serves everyday web queries.',
+        search_std: 'search_std handles everyday lookups.',
         search_pro: 'search_pro combines multiple search engines.',
         search_pro_sogou: 'search_pro_sogou covers Tencent News, Penguin accounts and Zhihu.',
-        search_pro_quark: "search_pro_quark uses Quark's web-search source.",
+        search_pro_quark: 'search_pro_quark searches the web through Quark.',
       };
-      return `Web discovery through BigModel using ${engines.join(', ')}. ${engines.map((engine) => descriptions[engine]).join(' ')} Returns linked titles and summaries.`;
+      return `BigModel web search returns links and summaries with source names and publication dates when available. ${engines.map((engine) => descriptions[engine]).join(' ')}`;
     }
     case 'zhipu-mcp': {
       const platform =
         resolveField(values, env, fieldAt('providers.zhipu-mcp.platform')).value === 'zai'
           ? 'Z.AI'
           : 'BigModel';
-      return `Web and current-information retrieval through ${platform} Coding Plan's webSearchPrime tool, returning linked search results and summaries.`;
+      return `Finds current web information through ${platform} Coding Plan's webSearchPrime tool. Returns links and summaries when available.`;
     }
     case 'anysearch':
-      return 'Intent-routed general search through a gateway that combines and reranks sources. Returns URLs and available snippets or cleaned content.';
+      return 'Combines results from multiple sources and reranks them by query intent. Returns links with snippets or cleaned text when available.';
     case 'tinyfish':
-      return 'Web, news or research-paper search returning structured titles, URLs and snippets. Paper results may include authors, venue, publication year and citation counts. Uses the default US/en locale; supports site: operators already present in query.';
+      return 'Searches web pages, news and academic papers. Returns links with titles and snippets. News results can include publishers and dates. Structured paper records can include authors, venue, year, citation count and PDF links. Defaults to US English and honors site: in the query.';
     case 'deepseek':
-      return 'Multilingual web retrieval with query-focused long summaries, URLs and provider-supplied authority and rerank scores. Useful for source discovery and inspecting relevance signals. Supports site:, lang:, after: and before: operators already present in query.';
+      return 'Finds web pages across languages and returns links with detailed summaries focused on the query. Results can include authority and rerank scores. Supports site:, -site:, lang:, after: and before: in the query.';
   }
 }
 

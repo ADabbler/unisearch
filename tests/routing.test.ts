@@ -93,6 +93,11 @@ test('Auto selection uses the recommended count, score threshold and source orde
         assert.match(body.state.candidates[0].description, /excerpts/);
         const { source_count: countQuestion, ...sourceQuestions } = body.questions;
         assert.deepEqual(Object.keys(sourceQuestions), ['source_0', 'source_1']);
+        for (const [index, candidate] of body.state.candidates.entries()) {
+          const { instructions } = sourceQuestions[`source_${index}`];
+          assert.deepEqual(instructions.candidate, candidate);
+          assert.match(instructions.question, /\S/);
+        }
         if (cap === 1) assert.equal(countQuestion, undefined);
         else {
           assert.equal(countQuestion.type, 'choice');

@@ -62,6 +62,7 @@ test('Bare doctor reports every service and diagnoses ready anonymous and authen
     {
       model: 'passed',
       exa: 'missing',
+      keenable: 'disabled',
       tavily: 'invalid',
       firecrawl: 'disabled',
       ctx7: 'passed',
@@ -75,8 +76,16 @@ test('Bare doctor reports every service and diagnoses ready anonymous and authen
     },
   );
   assert.equal(data.data.services[0].model, 'fixture-model');
-  assert.equal(data.data.services[1].error.code, 'MISSING_CONFIG');
-  assert.equal(data.data.services[2].error.code, 'INVALID_CONFIG');
+  assert.equal(
+    data.data.services.find((service: { provider: string }) => service.provider === 'exa').error
+      .code,
+    'MISSING_CONFIG',
+  );
+  assert.equal(
+    data.data.services.find((service: { provider: string }) => service.provider === 'tavily').error
+      .code,
+    'INVALID_CONFIG',
+  );
   assert.equal(f.calls.length, 4);
   assert.deepEqual(
     data.meta.services.map((service: { provider: string }) => service.provider),
@@ -272,6 +281,7 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
   const bodies: Record<string, unknown> = {
     model: { data: [{ id: 'fixture-model' }] },
     exa: { results: [] },
+    keenable: { user_id: 'user-1', org_id: 'org-1' },
     ctx7: { results: [], searchFilterApplied: false },
     anysearch: envelope({ domains: [] }),
     tavily: { key: { usage: 0, limit: null }, account: {} },
@@ -303,6 +313,7 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
   const paths: Record<string, string> = {
     model: '/model/models',
     exa: '/exa/search',
+    keenable: '/keenable/v1/auth/user',
     ctx7: '/ctx7/v2/libs/search',
     anysearch: '/anysearch/v1/sub-domains',
     tavily: '/tavily/usage',
@@ -334,8 +345,12 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
     assert.equal(call.path, paths[provider]);
     assert.equal(call.method, ['exa', 'jina', 'zhipu'].includes(provider) ? 'POST' : 'GET');
     assert.equal(
-      call.headers[['exa', 'tinyfish'].includes(provider) ? 'x-api-key' : 'authorization'],
-      ['exa', 'tinyfish'].includes(provider) ? 'fixture-doctor-key' : 'Bearer fixture-doctor-key',
+      call.headers[
+        ['exa', 'tinyfish', 'keenable'].includes(provider) ? 'x-api-key' : 'authorization'
+      ],
+      ['exa', 'tinyfish', 'keenable'].includes(provider)
+        ? 'fixture-doctor-key'
+        : 'Bearer fixture-doctor-key',
       provider,
     );
     assert.deepEqual(result.json().data, {

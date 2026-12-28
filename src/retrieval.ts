@@ -10,6 +10,7 @@ import type { Language } from './i18n/messages.js';
 import * as tavily from './providers/tavily.js';
 import * as firecrawl from './providers/firecrawl.js';
 import * as exa from './providers/exa.js';
+import * as keenable from './providers/keenable.js';
 import * as jina from './providers/jina.js';
 import * as zhipu from './providers/zhipu.js';
 import * as zhipuMcp from './providers/zhipu-mcp.js';
@@ -28,6 +29,7 @@ const operations = {
   tavily: { definitions: tavily.tavilyOperations, fetch: 'extract' },
   firecrawl: { definitions: firecrawl.operations, fetch: 'scrape' },
   exa: { definitions: exa.exaOperations, fetch: 'fetch' },
+  keenable: { definitions: keenable.keenableOperations, fetch: 'fetch' },
   jina: { definitions: jina.operations, fetch: 'fetch' },
   zhipu: { definitions: zhipu.operations, fetch: 'fetch' },
   'zhipu-mcp': { definitions: zhipuMcp.operations, fetch: 'fetch' },
@@ -195,6 +197,18 @@ export function prepareRetrieval(
           requestLimit: exa.exaRequestLimit,
           // Without requested highlights, the parser retains only pages with text.
           run: (context, ui, transport) => exa.requestFetch(request, context, ui, transport),
+        });
+      } else if (provider === 'keenable') {
+        const request = keenable.prepareFetch([url], { timeout }, values, env, language);
+        candidates.push({
+          provider,
+          requestLimit: keenable.keenableRequestLimit,
+          run: async (context, ui, transport) =>
+            mapAttempt(await keenable.requestFetch(request, context, ui, transport), (data) => ({
+              provider: 'keenable',
+              results: data.results,
+              ...(data.warnings ? { warnings: data.warnings } : {}),
+            })),
         });
       } else if (provider === 'tinyfish') {
         const request = tinyfish.prepareFetch([url], { timeout }, values, env, language);

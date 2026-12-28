@@ -476,8 +476,8 @@ const messages = {
   ],
   searchSummary: ['使用选定来源进行搜索', 'Search using selected sources'],
   sourcesOption: [
-    '本次搜索来源，逗号分隔，跳过自动选择搜索来源；支持已启用的 model、exa、tavily、firecrawl、jina、zhipu、zhipu-mcp、anysearch、tinyfish、deepseek',
-    'Sources for this call, comma-separated, bypassing automatic search source selection; choose enabled services: model, exa, tavily, firecrawl, jina, zhipu, zhipu-mcp, anysearch, tinyfish, deepseek',
+    '本次搜索来源，逗号分隔，跳过自动选择搜索来源；支持已启用的 model、exa、keenable、tavily、firecrawl、jina、zhipu、zhipu-mcp、anysearch、tinyfish、deepseek',
+    'Sources for this call, comma-separated, bypassing automatic search source selection; choose enabled services: model, exa, keenable, tavily, firecrawl, jina, zhipu, zhipu-mcp, anysearch, tinyfish, deepseek',
   ],
   autoOption: [
     '本次启用自动选择搜索来源',
@@ -692,6 +692,157 @@ const messages = {
   exaContentSourceLabel: ['获取方式', 'Retrieval source'],
   exaUpstreamNoticeLabel: ['结果提示', 'Result notice'],
   exaSynthesis: ['综合结果', 'Synthesis'],
+
+  // Keenable
+  keenableSetupDescription: [
+    '网页搜索与 Markdown 正文读取',
+    'Web search and markdown page reading',
+  ],
+  keenableCommand: ['Keenable 搜索与网页读取', 'Keenable search and page reading'],
+  keenableModeOption: [
+    '搜索模式：pro（默认，更深检索）或 realtime（最快响应）；省略时使用配置值',
+    'Search mode: pro (default, deeper retrieval) or realtime (fastest response); defaults to the configured mode',
+  ],
+  keenableMode: ['搜索模式须为 pro 或 realtime', 'Search mode must be pro or realtime'],
+  keenableLimit: ['结果数量须为 1–50 的整数', 'Result count must be an integer from 1 to 50'],
+  keenableLimitOption: [
+    '结果数量 1–50；未指定时使用配置值，默认值为 5',
+    'Result limit 1–50; uses the configured value if omitted, default 5',
+  ],
+  keenableSiteOption: [
+    '仅搜索指定站点，如 example.org 或 example.org/docs（含子域名）',
+    'Search one site, such as example.org or example.org/docs (subdomains included)',
+  ],
+  keenableSite: [
+    'site 须为不含协议、空白、查询串或片段的站点域名或路径',
+    'Site must be a domain or domain path without scheme, whitespace, query string, or fragment',
+  ],
+  keenableExcludeDomainsOption: [
+    '排除指定主机，逗号分隔（最多 1000 个，以点开头的公共后缀如 .gov 也可用）',
+    'Exclude hosts, comma-separated (up to 1,000; public suffixes with a leading dot like .gov are supported)',
+  ],
+  keenableDomains: [
+    'exclude_domains 须为 1–1000 个逗号分隔的主机名，不含协议、路径、通配符或空白',
+    'Exclude domains must be 1–1000 comma-separated hosts without schemes, paths, wildcards, or whitespace',
+  ],
+  keenablePublishedAfterOption: [
+    '发布时间下界，支持 YYYY-MM-DD、ISO 8601 时间戳或相对偏移（如 7d）',
+    'Published-after lower bound: YYYY-MM-DD, ISO 8601 timestamp, or relative offset such as 7d',
+  ],
+  keenablePublishedBeforeOption: [
+    '发布时间上界，格式同 --published-after',
+    'Published-before upper bound, same formats as --published-after',
+  ],
+  keenableAcquiredAfterOption: [
+    '收录时间下界，格式同 --published-after',
+    'Acquired-after lower bound, same formats as --published-after',
+  ],
+  keenableAcquiredBeforeOption: [
+    '收录时间上界，格式同 --published-after',
+    'Acquired-before upper bound, same formats as --published-after',
+  ],
+  keenableQueryTimeOption: [
+    '时间点搜索：只保留该时刻之前已收录的页面',
+    'Point-in-time search: exclude pages acquired after this moment',
+  ],
+  keenableFilterValue: [
+    '时间与站点过滤值不能为空或纯空白',
+    'Filter values must not be empty or whitespace',
+  ],
+  keenableSnippetLengthOption: [
+    '每条结果摘要的最大字符数，180–10000；省略时使用配置值，默认 1000',
+    'Maximum snippet characters per result, from 180 to 10000; defaults to the configured value, or 1000',
+  ],
+  keenableSnippetLength: [
+    '摘要长度上限须为 180–10000 的整数',
+    'Snippet max length must be an integer from 180 to 10000',
+  ],
+  keenableObjectiveOption: [
+    '检索目标说明（最多 1000 字符的自然语言背景，帮助排序）',
+    'Search objective in natural language (up to 1,000 characters) to improve ranking',
+  ],
+  keenableObjective: [
+    'objective 不能超过 1000 个 Unicode 码点',
+    'Objective must not exceed 1,000 Unicode code points',
+  ],
+  keenableDisableCardsOption: [
+    '关闭 Keenable 生成的卡片结果，只返回普通网页',
+    'Disable Keenable-generated cards and return ordinary web pages only',
+  ],
+  keenableModerationOption: [
+    '安全过滤级别：moderate 或 strict（仅适用于文本关键词查询）',
+    'Safety moderation level: moderate or strict (text queries only)',
+  ],
+  keenableModeration: [
+    'moderation 须为 moderate 或 strict',
+    'Moderation must be moderate or strict',
+  ],
+  keenableFetch: [
+    '一次读取 1–20 个网页的 Markdown 正文，支持按提示词提取',
+    'Read markdown content from 1–20 URLs in one request, optionally with prompt extraction',
+  ],
+  keenableMaxCharsOption: [
+    '每个页面返回内容的最大字符数（正整数，默认由服务端设为 50000）',
+    'Maximum characters of content per page (positive integer; server default is 50000)',
+  ],
+  keenableMaxChars: ['max-chars 须为正整数', 'max-chars must be a positive integer'],
+  keenablePromptOption: [
+    '针对每个页面的提取指令或问题（1–2000 字符），返回模型提取结果而非全文',
+    'Extraction instruction or question per page (1–2,000 characters); returns the answer instead of full text',
+  ],
+  keenablePrompt: [
+    'prompt 须为 1–2000 个字符的非空文本',
+    'Prompt must be non-empty text of 1–2,000 characters',
+  ],
+  keenableMaxAgeHoursOption: [
+    '索引副本最长允许时长（小时）：-1 只用索引，0 强制实时抓取，或 0–720 之间的小时数',
+    'Maximum age of indexed copy in hours: -1 for index only, 0 for live read, or 0–720 hours',
+  ],
+  keenableMaxAgeHours: [
+    'max-age-hours 须为 -1 或 0–720 之间的数值',
+    'max-age-hours must be -1 or a number from 0 to 720',
+  ],
+  keenableUrlCount: ['一次须提供 1–20 个 URL', 'Provide 1–20 URLs per request'],
+  keenableUrlLength: [
+    'Keenable URL 最多 8192 个字符',
+    'Keenable URLs must not exceed 8,192 characters',
+  ],
+  keenableEmptyContent: ['Keenable 未取得网页正文', 'Keenable did not return page content'],
+  keenableContentUnavailable: [
+    'Keenable 无法读取目标网页',
+    'Keenable could not retrieve the target page',
+  ],
+  keenableAuth: ['Keenable 拒绝了本次凭证', 'Keenable rejected the supplied credentials'],
+  keenableAccess: ['Keenable 拒绝了本次访问', 'Keenable denied access to this operation'],
+  keenableQuota: [
+    'Keenable 额度或余额已用尽',
+    'The Keenable credit allowance or balance is exhausted',
+  ],
+  keenableRate: ['Keenable 请求受到限流', 'Keenable rate limited the request'],
+  keenableArgument: ['Keenable 拒绝了本次请求参数', 'Keenable rejected the request parameters'],
+  keenablePrivateUrl: [
+    '目标 URL 指向私有或内网地址，Keenable 拒绝抓取',
+    'The target URL points to a private or non-routable address, which Keenable refuses to fetch',
+  ],
+  keenableUpstream: ['Keenable 服务返回错误', 'The Keenable service returned an error'],
+  keenableNetwork: ['无法连接 Keenable 服务', 'Unable to connect to the Keenable service'],
+  keenableInvalidResponse: [
+    'Keenable 响应包含无效数据',
+    'The Keenable response contains invalid data',
+  ],
+  keenableInvalidResults: [
+    'Keenable 响应缺少有效的 results 数组',
+    'The Keenable response does not contain a valid results array',
+  ],
+  keenableTruncatedLabel: ['已截断（完整字符数）', 'Truncated (total characters)'],
+  keenableTruncatedWarning: [
+    '正文已按字符上限截断',
+    'Page content was truncated to the character limit',
+  ],
+  keenableStaleWarning: [
+    '实时抓取失败，返回了较旧的索引副本',
+    'Returned an older indexed copy because the fresh read failed',
+  ],
 
   // Tavily
   tavilyCommand: [

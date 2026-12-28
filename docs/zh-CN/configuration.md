@@ -19,6 +19,7 @@
   - [工具配置](#工具配置)
 - [服务配置](#服务配置)
   - [Exa](#exa)
+  - [Keenable](#keenable)
   - [Tavily](#tavily)
   - [Firecrawl](#firecrawl)
   - [Context7](#context7)
@@ -120,9 +121,9 @@ UniSearch 读取一个用户配置文件：
 
 ### 统一 search
 
-| 字段               | 类型与取值                                                                                                                      | 默认值      | 环境变量 |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------- |
-| `search.providers` | 非空来源 ID 数组；支持 `model`、`exa`、`tavily`、`firecrawl`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish`、`deepseek` | `["model"]` | —        |
+| 字段               | 类型与取值                                                                                                                                  | 默认值      | 环境变量 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------- |
+| `search.providers` | 非空来源 ID 数组；支持 `model`、`exa`、`keenable`、`tavily`、`firecrawl`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish`、`deepseek` | `["model"]` | —        |
 
 关闭自动选择时，`unisearch search` 使用此列表。`--sources IDS` 指定本次调用的完整来源列表，优先于配置列表和自动选择；多个 ID 用逗号分隔。
 
@@ -168,10 +169,10 @@ unisearch config set search.routing.enabled true
 
 ### 统一 fetch 与 map
 
-| 字段              | 类型与取值                           | 默认值                                                                                                  | 环境变量 |
-| ----------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------- | -------- |
-| `fetch.providers` | 有序服务 ID 数组，取值见“默认值”一栏 | `firecrawl` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —        |
-| `map.providers`   | 有序服务 ID 数组，取值见“默认值”一栏 | `tavily` → `firecrawl`                                                                                  | —        |
+| 字段              | 类型与取值                                              | 默认值                                                                                                  | 环境变量 |
+| ----------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------- |
+| `fetch.providers` | 有序服务 ID 数组，取值见“默认值”一栏，另支持 `keenable` | `firecrawl` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —        |
+| `map.providers`   | 有序服务 ID 数组，取值见“默认值”一栏                    | `tavily` → `firecrawl`                                                                                  | —        |
 
 列表顺序即尝试顺序。列表中的 ID 不能重复，空列表 `[]` 会导致对应命令报错；服务专用命令不受列表影响。
 
@@ -183,7 +184,7 @@ unisearch config set search.routing.enabled true
 | ------------------------ | ------------------------- | ------ | -------- |
 | `providers.<id>.enabled` | `true` 启用，`false` 禁用 | `true` | —        |
 
-`<id>` 为 `model`、`exa`、`tavily`、`firecrawl`、`ctx7`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish`、`deepseek` 或 `sciverse`。
+`<id>` 为 `model`、`exa`、`keenable`、`tavily`、`firecrawl`、`ctx7`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish`、`deepseek` 或 `sciverse`。
 
 例如，禁用 Exa：
 
@@ -256,6 +257,16 @@ setup 的 xAI 快捷项会自动填写地址、Responses 协议及 `web_search`�
 | `providers.exa.base_url`           | 连接地址                                              | `https://api.exa.ai` | `UNISEARCH_EXA_BASE_URL` |
 | `providers.exa.search.limit`       | 整数 `1–100`，搜索结果数量上限                        | `5`                  | —                        |
 | `providers.exa.search.search_type` | 搜索模式，可选 `auto`、`lite`、`deep`、`deep-lite` 等 | `auto`               | —                        |
+
+### Keenable
+
+| 字段                                           | 类型与取值                               | 默认值                    | 环境变量                      |
+| ---------------------------------------------- | ---------------------------------------- | ------------------------- | ----------------------------- |
+| `providers.keenable.api_key`                   | API Key，搜索和 fetch 必需               | 无                        | `UNISEARCH_KEENABLE_API_KEY`  |
+| `providers.keenable.base_url`                  | 连接地址                                 | `https://api.keenable.ai` | `UNISEARCH_KEENABLE_BASE_URL` |
+| `providers.keenable.search.limit`              | 整数 `1–50`，搜索结果数量上限            | `5`                       | —                             |
+| `providers.keenable.search.snippet_max_length` | 整数 `180–10000`，每条结果摘要最大字符数 | `1000`                    | —                             |
+| `providers.keenable.search.mode`               | 搜索模式：`pro` 或 `realtime`            | `pro`                     | —                             |
 
 ### Tavily
 

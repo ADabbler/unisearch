@@ -8,6 +8,7 @@ import type { JsonObject, JsonValue } from '../result.js';
 const providerEnvironments = {
   model: 'UNISEARCH_MODEL',
   exa: 'UNISEARCH_EXA',
+  keenable: 'UNISEARCH_KEENABLE',
   tavily: 'UNISEARCH_TAVILY',
   firecrawl: 'UNISEARCH_FIRECRAWL',
   ctx7: 'UNISEARCH_CTX7',
@@ -142,6 +143,35 @@ export const fields: readonly Field[] = [
   },
   { path: 'providers.exa.search.limit', kind: 'integer', minimum: 1, maximum: 100, default: 5 },
   { path: 'providers.exa.search.search_type', kind: 'token', default: 'auto' },
+  {
+    path: 'providers.keenable.base_url',
+    kind: 'url',
+    default: 'https://api.keenable.ai',
+    environment: 'UNISEARCH_KEENABLE_BASE_URL',
+  },
+  {
+    path: 'providers.keenable.search.limit',
+    kind: 'integer',
+    minimum: 1,
+    maximum: 50,
+    default: 5,
+    invalidMessage: 'keenableLimit',
+  },
+  {
+    path: 'providers.keenable.search.snippet_max_length',
+    kind: 'integer',
+    minimum: 180,
+    maximum: 10000,
+    default: 1000,
+    invalidMessage: 'keenableSnippetLength',
+  },
+  {
+    path: 'providers.keenable.search.mode',
+    kind: 'token',
+    choices: ['pro', 'realtime'],
+    default: 'pro',
+    invalidMessage: 'keenableMode',
+  },
   {
     path: 'providers.zhipu-mcp.platform',
     kind: 'token',
@@ -357,6 +387,7 @@ export const fields: readonly Field[] = [
     ],
     supported: [
       'exa',
+      'keenable',
       'anysearch',
       'tavily',
       'jina',

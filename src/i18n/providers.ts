@@ -5,6 +5,7 @@ import { colon, text } from './messages.js';
 const names: Record<Provider, string> = {
   model: 'Model',
   exa: 'Exa',
+  keenable: 'Keenable',
   ctx7: 'Context7',
   sciverse: 'SciVerse',
   anysearch: 'AnySearch',
@@ -43,6 +44,7 @@ export function operationName(operation: string, language: Language): string {
     tree: '目录结构',
     'read-file': '文件读取',
     usage: '额度查询',
+    auth: '凭证验证',
     credit_usage: '额度查询',
     models: '模型列表',
     'tools/list': '工具列表',

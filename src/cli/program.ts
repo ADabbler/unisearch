@@ -27,6 +27,8 @@ import {
   requestFetch,
 } from '../providers/exa.js';
 import type { SearchOptions, FetchOptions } from '../providers/exa.js';
+import * as keenable from '../providers/keenable.js';
+import * as keenableOutput from '../output/keenable.js';
 import { executeRequest } from '../execution.js';
 import type { AttemptContext, AttemptResult } from '../execution.js';
 import * as firecrawl from '../providers/firecrawl.js';
@@ -1293,6 +1295,74 @@ export function createCli(version: string, options: CliOptions = {}) {
       exaRequestLimit,
       (context) => requestFetch(request, context, ui),
       renderFetch,
+    );
+  });
+
+  const keenableGroup = program.command('keenable').description(text('en', 'keenableCommand'));
+  const keenableSearch = keenableGroup
+    .command('search')
+    .description(text('en', 'webSearch'))
+    .argument('<QUERY>', text('en', 'queryArgument'));
+  for (const [flags, key] of [
+    ['--limit <N>', 'keenableLimitOption'],
+    ['--mode <MODE>', 'keenableModeOption'],
+    ['--site <SITE>', 'keenableSiteOption'],
+    ['--exclude-domains <DOMAINS>', 'keenableExcludeDomainsOption'],
+    ['--published-after <DATE>', 'keenablePublishedAfterOption'],
+    ['--published-before <DATE>', 'keenablePublishedBeforeOption'],
+    ['--acquired-after <DATE>', 'keenableAcquiredAfterOption'],
+    ['--acquired-before <DATE>', 'keenableAcquiredBeforeOption'],
+    ['--query-time <TIME>', 'keenableQueryTimeOption'],
+    ['--snippet-max-length <N>', 'keenableSnippetLengthOption'],
+    ['--objective <TEXT>', 'keenableObjectiveOption'],
+    ['--disable-cards', 'keenableDisableCardsOption'],
+    ['--moderation <LEVEL>', 'keenableModerationOption'],
+  ] as const)
+    addScalarOption(keenableSearch, new Option(flags, text('en', key)));
+  keenableSearch.action(async (query: string, options: keenable.SearchOptions) => {
+    const loaded = getDocument();
+    const ui = language();
+    const request = keenable.prepareSearch(
+      query,
+      { ...options, timeout: active.opts().timeout },
+      loaded.values,
+      config.env,
+      ui,
+    );
+    await runProviderRequest(
+      'keenable',
+      request,
+      keenable.keenableRequestLimit,
+      (context) => keenable.requestSearch(request, context, ui),
+      (data, ui) => keenableOutput.renderSearch(data, ui),
+    );
+  });
+  const keenableFetchCommand = keenableGroup
+    .command('fetch')
+    .summary(text('en', 'batchFetchSummary'))
+    .description(text('en', 'keenableFetch'))
+    .argument('<URL...>', text('en', 'pageUrlArgument'));
+  for (const [flags, key] of [
+    ['--max-chars <N>', 'keenableMaxCharsOption'],
+    ['--prompt <TEXT>', 'keenablePromptOption'],
+    ['--max-age-hours <N>', 'keenableMaxAgeHoursOption'],
+  ] as const)
+    addScalarOption(keenableFetchCommand, new Option(flags, text('en', key)));
+  keenableFetchCommand.action(async (urls: string[], options: keenable.FetchOptions) => {
+    const ui = language();
+    const request = keenable.prepareFetch(
+      urls,
+      { ...options, timeout: active.opts().timeout },
+      getDocument().values,
+      config.env,
+      ui,
+    );
+    await runProviderRequest(
+      'keenable',
+      request,
+      keenable.keenableRequestLimit,
+      (context) => keenable.requestFetch(request, context, ui),
+      keenableOutput.renderFetch,
     );
   });
 

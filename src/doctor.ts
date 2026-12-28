@@ -269,18 +269,21 @@ export function prepareDoctor(
     case 'model':
     case 'tavily':
     case 'firecrawl':
-    case 'deepseek': {
+    case 'deepseek':
+    case 'keenable': {
       const endpoints = {
         model: 'models',
         tavily: 'usage',
         firecrawl: 'team/credit-usage',
         // The balance endpoint sits at the API root, outside the /v1 prefix the tools use.
         deepseek: 'user/balance',
+        keenable: 'v1/auth/user',
       } as const;
       // Operation names the user recognises; endpoint paths are an implementation detail.
       const checkNames: Partial<Record<Provider, string>> = {
         firecrawl: 'credit_usage',
         deepseek: 'usage',
+        keenable: 'auth',
       };
       const settings = operationConfig(
         values,

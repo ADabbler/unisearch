@@ -171,7 +171,7 @@ unisearch config set search.routing.enabled true
 
 | 字段              | 类型与取值                           | 默认值                                                                                                               | 环境变量 |
 | ----------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------- |
-| `fetch.providers` | 有序服务 ID 数组，取值见“默认值”一栏 | `firecrawl` → `keenable` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —        |
+| `fetch.providers` | 有序服务 ID 数组，取值见“默认值”一栏 | `firecrawl` → `keenable` → `exa` → `tinyfish` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `anysearch` → `deepseek` | —        |
 | `map.providers`   | 有序服务 ID 数组，取值见“默认值”一栏 | `tavily` → `firecrawl`                                                                                               | —        |
 
 列表顺序即尝试顺序。列表中的 ID 不能重复，空列表 `[]` 会导致对应命令报错；服务专用命令不受列表影响。

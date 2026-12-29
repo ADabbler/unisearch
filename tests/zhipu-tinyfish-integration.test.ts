@@ -239,11 +239,11 @@ test('Default fetch tries configured services in order including REST before MCP
   const order = [
     'firecrawl',
     'exa',
+    'tinyfish',
     'tavily',
     'jina',
     'zhipu',
     'zhipu-mcp',
-    'tinyfish',
     'anysearch',
   ];
   assert.deepEqual(

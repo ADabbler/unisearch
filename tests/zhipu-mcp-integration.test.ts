@@ -20,12 +20,8 @@ const modelResult = {
   ],
 };
 
-test('Zhipu MCP unified fetch keeps the default position, uses one configuration and preserves fallback rules', async (t) => {
+test('Zhipu MCP unified fetch uses one configuration and preserves fallback rules', async (t) => {
   const f = await fixture(t);
-  const configured = (await f.run(['config', 'get', 'fetch.providers'])).json().data
-    .value as string[];
-  assert.ok(configured.indexOf('jina') < configured.indexOf('zhipu-mcp'));
-  assert.ok(configured.indexOf('zhipu-mcp') < configured.indexOf('tinyfish'));
   assert.equal(
     (await f.run(['fetch', pageUrl, '--format=json'])).json().data.provider,
     'zhipu-mcp',

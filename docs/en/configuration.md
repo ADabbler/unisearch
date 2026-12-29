@@ -171,7 +171,7 @@ The command can select fewer than `search.routing.max_sources`. Under automatic 
 
 | Field             | Type and values                                    | Default                                                                                                              | Environment variable |
 | ----------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `fetch.providers` | Ordered service ID array; values listed in Default | `firecrawl` → `keenable` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —                    |
+| `fetch.providers` | Ordered service ID array; values listed in Default | `firecrawl` → `keenable` → `exa` → `tinyfish` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `anysearch` → `deepseek` | —                    |
 | `map.providers`   | Ordered service ID array; values listed in Default | `tavily` → `firecrawl`                                                                                               | —                    |
 
 The list order is the order in which services are tried. Service IDs must be unique; an empty list `[]` makes the command fail. Provider-specific commands are unaffected by these lists.

@@ -39,7 +39,7 @@ function describe(
     case 'exa':
       return 'Finds web pages and technical documentation by meaning even when the wording differs. Returns ranked links and relevant excerpts. Can focus on scholarly publications, companies, people, personal sites, news or financial reports. Offers quick lookups and deeper research.';
     case 'keenable':
-      return 'Searches a dedicated web index and returns ranked links with snippets and publication dates when available.';
+      return 'Finds web pages using natural language or exact phrases in quotes. Supports site: and -site: in the query. Returns ranked links with snippets and publication dates when available.';
     case 'tavily':
       return 'Looks up facts across the web or focuses on news or finance. Returns links with relevant snippets or summaries. Search depth can favor speed or precision.';
     case 'firecrawl':

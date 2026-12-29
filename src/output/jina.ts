@@ -11,8 +11,9 @@ import {
   proseField,
   rankedResults,
   renderPages,
+  warnings,
 } from './markdown.js';
-import { contentInfo, warnings } from './firecrawl.js';
+import { contentInfo } from './firecrawl.js';
 
 export function pageContent(page: Page, language: Language, single: boolean): string[] {
   const preview = page.summary ?? page.description;

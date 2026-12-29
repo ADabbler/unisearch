@@ -1,9 +1,8 @@
 import { providerName } from '../i18n/providers.js';
 import type { Language } from '../i18n/messages.js';
 import { colon, text } from '../i18n/messages.js';
-import type { JsonObject } from '../result.js';
 import type { CombinedData } from '../search.js';
-import { renderPageLatencies, renderSearch } from './exa.js';
+import { renderSearch } from './exa.js';
 import { blockField, fenced, inline, link } from './markdown.js';
 import { renderTavilySearch } from './tavily.js';
 import { renderSearch as renderFirecrawlSearch } from './firecrawl.js';
@@ -70,50 +69,4 @@ export function renderCombinedSearch(data: CombinedData, language: Language): st
       return `## ${title}\n\n${body}`;
     })
     .join('\n\n');
-}
-
-export function renderSearchExecution(data: JsonObject, language: Language): string {
-  if (!Array.isArray(data.attempts)) return '';
-  const separator = colon(language);
-  const searched =
-    Array.isArray(data.searched_sources) && data.searched_sources.length
-      ? [
-          '',
-          `### ${text(language, 'modelSearchedSourcesLabel')}`,
-          '',
-          ...data.searched_sources.map((url) => `- ${link(String(url))}`),
-        ]
-      : [];
-  return [
-    `${text(language, 'elapsedLabel')}${separator}${data.elapsed_ms} ms`,
-    ...data.attempts.map((value) => {
-      const item = value as JsonObject;
-      let target = String(item.provider);
-      if (item.model) {
-        target += `/${item.model}`;
-        if (item.effort) target += `(${item.effort})`;
-      }
-      const summary = [
-        target,
-        `${item.duration_ms} ms`,
-        item.http_status === undefined ? '' : `HTTP ${item.http_status}`,
-        item.code ? `[${item.code}]` : '',
-        item.request_id ? `${text(language, 'requestIdLabel')}${separator}${item.request_id}` : '',
-        item.response_id
-          ? `${text(language, 'responseIdLabel')}${separator}${item.response_id}`
-          : '',
-        item.billed_tokens === undefined
-          ? ''
-          : `${text(language, 'billedTokensLabel')}${separator}${item.billed_tokens}`,
-        item.wait_ms === undefined
-          ? ''
-          : `${text(language, 'retryWaitLabel')} ${item.wait_ms} ms (${item.wait_source})`,
-        item.retry_after_invalid ? 'retry_after_invalid: true' : '',
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      return [summary, ...renderPageLatencies(item, language)].join('\n');
-    }),
-    ...searched,
-  ].join('\n');
 }

@@ -4,7 +4,7 @@ import type { Language, MessageKey } from '../i18n/messages.js';
 import { sourceLabel } from '../i18n/providers.js';
 import type { Operation } from '../providers/sciverse.js';
 import type { JsonObject, JsonValue } from '../result.js';
-import { renderExecution } from './exa.js';
+import { renderExecution } from './execution.js';
 import { inline, inlineCode, jsonBlock, link, proseField } from './markdown.js';
 
 function value(input: JsonValue | undefined): string {

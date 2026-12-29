@@ -47,7 +47,9 @@ For bug fixes, add a test that reproduces the problem. When adding or changing f
 
 Source and tests use strict TypeScript with ESM and NodeNext resolution. Relative imports use `.js` extensions and type-only imports use `import type`. Use Node.js path utilities and pass subprocess arguments as arrays to support Linux, macOS, and Windows.
 
-For a provider change, review its configuration fields, command definitions, request construction, response handling, output rendering, and relevant tests together. Keep provider-specific logic in its module and reuse the request executor for common request behavior. New interface text belongs in both language versions of `src/i18n/` messages.
+For a provider change, review its configuration fields, command definitions, request construction, response handling, output rendering, and relevant tests together. Keep provider-specific logic in its module and reuse the request executor for common request behavior.
+
+Follow [CLI output and wording](docs/en/cli-style.md) for result fields, Markdown layout, help, and diagnostics. Update English and Chinese messages together in `src/i18n/`.
 
 Update both [English](docs/en/configuration.md) and [Chinese](docs/zh-CN/configuration.md) configuration references when settings change, and both [English](docs/en/design.md) and [Chinese](docs/zh-CN/design.md) design overviews when selection, execution, or result rules change. When adding or removing packaged files, update `files` in `package.json` and the package-check allowlist together.
 

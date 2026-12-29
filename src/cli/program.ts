@@ -18,7 +18,8 @@ import type { Channels } from '../output/index.js';
 import type { OutputFile } from '../output/file.js';
 import type { Format, RenderData, RenderOptions } from '../output/render.js';
 import { renderConfig, renderStatus } from '../output/config.js';
-import { renderExecution, renderSearch, renderFetch } from '../output/exa.js';
+import { renderSearch, renderFetch } from '../output/exa.js';
+import { renderExecution } from '../output/execution.js';
 import {
   exaRequestLimit,
   prepareSearch,
@@ -51,7 +52,7 @@ import { renderContext7 } from '../output/context7.js';
 import * as firecrawlOutput from '../output/firecrawl.js';
 import type { SearchOptions as UnifiedSearchOptions } from '../search.js';
 import { combinedSearch, prepareCombinedSearch } from '../search.js';
-import { renderCombinedSearch, renderSearchExecution } from '../output/search.js';
+import { renderCombinedSearch } from '../output/search.js';
 import { prepareRetrieval, retrieve } from '../retrieval.js';
 import type { RetrievalOptions } from '../retrieval.js';
 import { renderRetrieval } from '../output/retrieval.js';
@@ -660,7 +661,7 @@ export function createCli(version: string, options: CliOptions = {}) {
           () => retrieve(plan, abort.signal, ui, record),
           {
             renderData: renderRetrieval,
-            execution: { data: record, markdown: renderSearchExecution },
+            execution: { data: record, markdown: renderExecution },
           },
           abort.signal,
         );
@@ -727,7 +728,7 @@ export function createCli(version: string, options: CliOptions = {}) {
           () => combinedSearch(plan, abort.signal, ui, record),
           {
             renderData: renderCombinedSearch,
-            execution: { data: record, markdown: renderSearchExecution },
+            execution: { data: record, markdown: renderExecution },
           },
           abort.signal,
         );

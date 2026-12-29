@@ -1,4 +1,4 @@
-import { colon, text } from '../i18n/messages.js';
+import { colon, parenthetical, text } from '../i18n/messages.js';
 import { sourceLabel } from '../i18n/providers.js';
 import type { Language } from '../i18n/messages.js';
 import type { CatalogData, DomainsData, ExtractData, SearchData } from '../providers/anysearch.js';
@@ -52,8 +52,7 @@ export function renderDomains(data: DomainsData | CatalogData, language: Languag
       if (!sub.params) continue;
       const parameters = Object.entries(sub.params).map(([name, param]) => {
         const required = text(language, param.required ? 'anysearchRequired' : 'anysearchOptional');
-        const suffix = language === 'zh' ? `（${required}）` : ` (${required})`;
-        const label = `- ${inlineCode(name)}${suffix}`;
+        const label = `- ${inlineCode(name)}${parenthetical(language, required)}`;
         if (!param.description) return label;
         const line = inlineProse(param.description);
         return line === undefined

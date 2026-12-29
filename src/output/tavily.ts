@@ -31,10 +31,7 @@ export function renderTavilySearch(
         : `${text(language, 'relevanceScore')}${separator}${item.score}`,
     ].filter(Boolean);
     if (metadata.length) sections.push(metadata.join(' · '));
-    if (item.missing_content)
-      sections.push(
-        `${text(language, 'missingContentLabel')}${separator}${language === 'zh' ? text(language, 'textLabel') : 'text'}`,
-      );
+    if (item.missing_content) sections.push(text(language, 'missingPageText'));
     const summary = distinctSummary(item.summary, item.text);
     if (summary) sections.push(proseField(language, 'tavilyContent', summary));
     if (item.text) sections.push(pageBody(language, item.text, summary));

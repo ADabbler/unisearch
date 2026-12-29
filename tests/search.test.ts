@@ -11,7 +11,8 @@ import { combinedSearch, prepareCombinedSearch } from '../src/search.js';
 import type { CombinedData } from '../src/search.js';
 import { requestModel } from '../src/providers/model.js';
 import { prepareModel } from '../src/providers/model-config.js';
-import { renderCombinedSearch, renderSearchExecution } from '../src/output/search.js';
+import { renderCombinedSearch } from '../src/output/search.js';
+import { renderExecution } from '../src/output/execution.js';
 import { execute } from '../src/output/index.js';
 import type { JsonObject } from '../src/result.js';
 import { capture, context, markdownNodes, temporary } from './helpers.js';
@@ -701,7 +702,7 @@ test('Verbose execution details remain outside Markdown files', async (t) => {
         format: 'markdown',
         verbose: true,
         renderData: renderCombinedSearch,
-        execution: { data: record, markdown: renderSearchExecution },
+        execution: { data: record, markdown: renderExecution },
       },
       channels,
     ),
@@ -840,10 +841,10 @@ test('Markdown renders an exact summary and body duplicate once per search resul
 test('Verbose searched sources link supplied URLs and omit empty lists', () => {
   const base: JsonObject = { elapsed_ms: 5, attempts: [{ provider: 'model', duration_ms: 5 }] };
   assert.equal(
-    renderSearchExecution({ ...base, searched_sources: [] }, 'en'),
-    renderSearchExecution(base, 'en'),
+    renderExecution({ ...base, searched_sources: [] }, 'en'),
+    renderExecution(base, 'en'),
   );
-  const markdown = renderSearchExecution(
+  const markdown = renderExecution(
     { ...base, searched_sources: ['https://example.org/a', 'https://example.org/b_(c)'] },
     'en',
   );

@@ -1,10 +1,10 @@
 import type { DoctorData, DoctorService } from '../doctor.js';
 import type { Provider } from '../config/fields.js';
 import type { Language, MessageKey } from '../i18n/messages.js';
-import { colon, text } from '../i18n/messages.js';
+import { colon, parenthetical, text } from '../i18n/messages.js';
 import { operationName } from '../i18n/providers.js';
 import type { JsonObject, JsonValue } from '../result.js';
-import { renderExecution } from './exa.js';
+import { renderExecution } from './execution.js';
 import { errorText } from './render.js';
 import { wrapText } from './text.js';
 
@@ -36,12 +36,8 @@ function serviceErrorLines(service: DoctorService, language: Language, indent: s
   return rendered ? rendered.split('\n').map((line) => `${indent}${line}`) : [];
 }
 
-function parenthetical(value: string, language: Language): string {
-  return language === 'zh' ? `（${value}）` : ` (${value})`;
-}
-
 function anonymousLabel(language: Language): string {
-  return parenthetical(language === 'zh' ? '匿名' : 'anonymous', language);
+  return parenthetical(language, text(language, 'doctorAnonymous'));
 }
 
 function doctorServiceTitle(

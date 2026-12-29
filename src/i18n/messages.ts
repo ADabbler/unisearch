@@ -88,7 +88,7 @@ const messages = {
   highlightsLabel: ['摘录', 'Highlights'],
   descriptionLabel: ['说明', 'Description'],
   relevanceScore: ['相关性评分', 'Relevance score'],
-  missingContentLabel: ['未取得请求的附带内容', 'Requested content unavailable'],
+  missingPageText: ['未取得请求的网页正文', 'Requested page text unavailable'],
   finalUrlLabel: ['最终 URL', 'Final URL'],
   truncatedContent: [
     '正文已解析 {parsed} 页，文档共 {total} 页',
@@ -144,6 +144,8 @@ const messages = {
   billedTokensLabel: ['计费用量（tokens）', 'Billed usage (tokens)'],
   pageLatencyLabel: ['页面读取耗时', 'Page retrieval latency'],
   retryWaitLabel: ['重试等待', 'Retry wait'],
+  backoffLabel: ['退避', 'backoff'],
+  invalidRetryAfter: ['Retry-After 无效', 'Invalid Retry-After'],
   retrySecondsLabel: ['重试等待（秒）', 'Retry wait (seconds)'],
   requestTimeout: ['本次请求已超时', 'The request timed out'],
   streamIdleTimeout: [
@@ -461,6 +463,7 @@ const messages = {
   endpointLabel: ['端点', 'Endpoint'],
   quotaLabel: ['额度', 'Quota'],
   doctorPassed: ['检查通过', 'check passed'],
+  doctorAnonymous: ['匿名', 'anonymous'],
   doctorDisabled: ['已禁用', 'disabled'],
   doctorMissing: ['缺少配置', 'missing configuration'],
   doctorNotStarted: ['未开始检查', 'not checked'],
@@ -2102,6 +2105,10 @@ export function text(language: Language, key: MessageKey): string {
 /** Separator between a label and its value: Chinese omits the space after a full-width colon. */
 export function colon(language: Language): string {
   return language === 'zh' ? '：' : ': ';
+}
+
+export function parenthetical(language: Language, value: string): string {
+  return language === 'zh' ? `（${value}）` : ` (${value})`;
 }
 
 const helpTitles: Record<string, string> = {

@@ -209,7 +209,7 @@ test('Context7 unavailable responses distinguish page reading from documentation
 test('Exa notices survive aggregation; relaxed restrictions fail once and unknown codes are retained', async () => {
   const notice = {
     code: 'RESTRICTIONS_RELAXED',
-    path: '/query',
+    path: '',
     message: 'Quoted restriction was relaxed.',
     details: { restriction: 'quote' },
   };
@@ -240,8 +240,9 @@ test('Exa notices survive aggregation; relaxed restrictions fail once and unknow
   assert.equal(source.provider, 'exa');
   if (source.provider === 'exa') assert.deepEqual(source.data.notices, [notice]);
   assert.doesNotMatch(JSON.stringify(result.result.data), /fixture-exa/);
-  assert.match(renderCombinedSearch(result.result.data, 'en'), /RESTRICTIONS\\_RELAXED/);
-  assert.match(renderCombinedSearch(result.result.data, 'en'), /FUTURE\\_WARNING/);
+  const markdown = renderCombinedSearch(result.result.data, 'zh');
+  assert.ok(markdown.includes(`[RESTRICTIONS\\_RELAXED] ${notice.message}`));
+  assert.ok(markdown.includes('[FUTURE\\_WARNING] /field：'));
   const unknown = await exa.requestSearch(
     exa.prepareSearch('q', {}, {}, env, 'en'),
     attempt(),

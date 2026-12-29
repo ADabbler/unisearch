@@ -40,9 +40,7 @@ Use Node.js 24 or newer and npm. Install locked dependencies with `npm ci --igno
 - State current behavior directly. Replace outdated descriptions and update both language versions of affected documents; omit session narration, editing history, and appended corrections or change summaries.
 - Document non-obvious behavior, failure conditions, and constraints where readers need them. Make the next action clear when readers need to continue or correct a request. Do not restate code or duplicate explanations across files.
 - Keep `skills/unisearch/SKILL.md` focused on command selection and essential workflows; refer to `--help` for option details.
-- Use comparable commands in this project as a reference for CLI wording and layout. Reuse shared messages where they describe the same behavior.
-- Explain CLI option purpose, units, defaults, allowed values, and service scope where needed for correct use. Keep names and terminology consistent across equivalent options, help, errors, and result labels.
-- Omit empty optional output sections and redundant absence messages. Preserve meaningful empty JSON values and information needed to judge success or failure.
+- Follow [CLI output and wording](docs/en/cli-style.md) when changing command help, interface text, result fields, or rendering. Compare wording and layout across providers and reuse shared messages and renderers for equivalent behavior.
 
 ## Git
 

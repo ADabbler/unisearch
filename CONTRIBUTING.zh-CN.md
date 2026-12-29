@@ -47,7 +47,9 @@ npm run dev -- --help
 
 源码和测试采用严格模式 TypeScript、ESM 与 NodeNext 模块解析。相对导入使用 `.js` 扩展名，类型导入使用 `import type`。文件路径使用 Node.js 路径工具，子进程参数以数组传入，保持 Linux、macOS 和 Windows 支持。
 
-修改服务接入时，一并检查配置字段、命令定义、请求构造、响应处理、结果渲染和相关测试。服务特有逻辑保留在对应模块，通用请求逻辑复用公共执行层。新增界面文案须同时补齐 `src/i18n/` 中的中英文消息。
+修改服务接入时，一并检查配置字段、命令定义、请求构造、响应处理、结果渲染和相关测试。服务特有逻辑保留在对应模块，通用请求逻辑复用公共执行层。
+
+结果字段、Markdown 排版、命令帮助和诊断信息遵循 [CLI 输出与文案规范](docs/zh-CN/cli-style.md)。在 `src/i18n/` 中同步维护中英文消息。
 
 配置变更同步更新[英文](docs/en/configuration.md)和[中文](docs/zh-CN/configuration.md)配置文档，选源、执行或结果规则变更同步更新[英文](docs/en/design.md)和[中文](docs/zh-CN/design.md)设计概览。新增或移除随包文件时，同步更新 `package.json` 的 `files` 和包检查白名单。
 

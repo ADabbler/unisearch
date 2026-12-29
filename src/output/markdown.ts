@@ -108,6 +108,22 @@ export function diagnostic(value: string): string {
     .join('\n');
 }
 
+type Notice = { code: string; path: string; message: string };
+
+export function warnings(
+  values: readonly (string | Notice)[] | undefined,
+  language: Language,
+  label: MessageKey = 'upstreamWarningLabel',
+): string[] {
+  const sep = colon(language);
+  const prefix = text(language, label) + sep;
+  return (values ?? []).map((value) => {
+    if (typeof value === 'string') return diagnostic(prefix + value);
+    const path = value.path.trim() ? inline(value.path) + sep : '';
+    return diagnostic(`${prefix}[${inline(value.code)}] ${path}${value.message}`);
+  });
+}
+
 type PageLink = { url: string; title?: string };
 
 export function rankedResults<T extends PageLink>(

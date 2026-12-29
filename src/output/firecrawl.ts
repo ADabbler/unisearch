@@ -16,13 +16,9 @@ import {
   pageBody,
   proseField,
   rankedResults,
+  warnings,
 } from './markdown.js';
 
-export function warnings(values: string[] | undefined, language: Language): string[] {
-  return (values ?? []).map((value) =>
-    diagnostic(`${text(language, 'upstreamWarningLabel')}${colon(language)}${value}`),
-  );
-}
 export function contentInfo(
   data: { final_url?: string; content_truncation?: ContentTruncation },
   language: Language,
@@ -57,10 +53,7 @@ export function renderSearch(
     const summary = distinctSummary(item.summary, item.text);
     if (summary) parts.push(proseField(language, 'summaryLabel', summary));
     parts.push(...contentInfo(item, language));
-    if (item.missing_content)
-      parts.push(
-        `${text(language, 'missingContentLabel')}${colon(language)}${text(language, 'textLabel')}`,
-      );
+    if (item.missing_content) parts.push(text(language, 'missingPageText'));
     if (item.content_error) {
       const details: string[] = [];
       if (item.content_error.page_status !== undefined)

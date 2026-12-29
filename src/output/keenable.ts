@@ -2,8 +2,7 @@ import { colon, text } from '../i18n/messages.js';
 import { sourceLabel } from '../i18n/providers.js';
 import type { Language } from '../i18n/messages.js';
 import type { SearchData } from '../providers/keenable.js';
-import { warnings } from './firecrawl.js';
-import { inline, proseField, rankedResults } from './markdown.js';
+import { inline, proseField, rankedResults, warnings } from './markdown.js';
 
 export function renderSearch(
   data: SearchData,
@@ -12,10 +11,7 @@ export function renderSearch(
   showProvider = true,
 ): string {
   const sep = colon(language);
-  const notices = (data.warnings ?? []).map(
-    ({ code, path, message }) => `[${inline(code)}] ${path ? inline(path) + sep : ''}${message}`,
-  );
-  if (data.warning) notices.push(data.warning);
+  const notices = data.warning ? [...(data.warnings ?? []), data.warning] : data.warnings;
   return [
     ...(showProvider ? [sourceLabel('keenable', language)] : []),
     ...warnings(notices, language),

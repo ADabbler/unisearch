@@ -85,6 +85,7 @@ import { diagnoseAll, prepareDoctor, prepareDoctorBatch } from '../doctor.js';
 import { renderDoctor, renderDoctorExecution } from '../output/doctor.js';
 import { operations } from '../providers/operations.js';
 import { TerminalHelp } from './help.js';
+import { resolveStdin } from './input.js';
 
 const argumentErrors: Record<string, MessageKey> = {
   'commander.unknownOption': 'unknownOption',
@@ -301,6 +302,7 @@ export function createCli(version: string, options: CliOptions = {}) {
     .version(`unisearch ${version}`, '-V, --version', text('en', 'version'))
     // Let the selected command consume its option values before interpreting version flags.
     .enablePositionalOptions()
+    .hook('preAction', (_root, command) => resolveStdin(command))
     .configureOutput({
       writeOut: (value) => {
         info += value;

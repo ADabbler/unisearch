@@ -1,12 +1,51 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { test } from 'node:test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { text } from 'node:stream/consumers';
 import stringWidth from 'fast-string-width';
 import type { Command } from 'commander';
 import { addContentOptions, createCli } from '../src/cli/program.js';
 import { TerminalHelp } from '../src/cli/help.js';
+import { fixture, pageUrl } from './anysearch-fixture.js';
 import { capture, context, temporary } from './helpers.js';
+
+test('CLI reads multiline queries and single or batched URLs from stdin', async (t) => {
+  const f = await fixture(t);
+  async function pipe(args: string[], input: string, exit = 0) {
+    const child = spawn(process.execPath, [resolve('dist/cli.js'), ...args, '--format=json'], {
+      cwd: f.root,
+      env: f.env,
+    });
+    child.stdin.end(input);
+    const [[code], out, err] = await Promise.all([
+      once(child, 'close'),
+      text(child.stdout),
+      text(child.stderr),
+    ]);
+    assert.equal(code, exit, out + err);
+    assert.equal(err, '');
+    return JSON.parse(out);
+  }
+
+  const query = '第一行\n--help';
+  await pipe(['search', '-', '--sources', 'anysearch'], query + '\n');
+  assert.equal(f.calls[0].body?.query, query);
+  await pipe(['fetch', '-'], pageUrl + '\r\n');
+  assert.equal(f.calls[1].body?.url, pageUrl);
+
+  f.env.UNISEARCH_EXA_API_KEY = 'fixture';
+  const urls = ['https://example.org/a', pageUrl, 'https://example.org/b'];
+  f.reply({ results: urls.map((url) => ({ url, title: 'Page', text: 'Content' })) });
+  await pipe(['exa', 'fetch', urls[0], '-'], `${pageUrl}\r\n\r\n${urls[2]}\r\n`);
+  assert.deepEqual(f.calls[2].body?.urls, urls);
+
+  const invalid = await pipe(['fetch', '-'], urls.join('\n'), 2);
+  assert.equal(invalid.error.code, 'INVALID_ARGUMENT');
+  assert.equal(f.calls.length, 3);
+});
 
 test('Bare root, help aliases, and version follow Commander without configuration reads for version', async (t) => {
   const root = temporary(t);

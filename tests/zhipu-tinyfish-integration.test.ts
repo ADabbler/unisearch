@@ -77,138 +77,136 @@ test('Zhipu REST and MCP platform defaults, overrides and credentials remain ind
   assert.equal(f.calls.length, 0);
 });
 
-test(
-  'Model, Zhipu, Zhipu MCP and TinyFish run concurrently with stable output, retained failed evidence and isolated credentials',
-  { timeout: 5000 },
-  async (t) => {
-    const f = await fixture(t);
-    const order = ['tinyfish', 'zhipu-mcp', 'zhipu'] as const;
-    const paths = [
-      '/tf-search/',
-      '/gateway/web_search_prime/mcp',
-      '/rest/web_search',
-      '/model/responses',
-    ];
-    for (const failed of [false, true]) {
-      for (const format of ['json', 'markdown']) {
-        const pending = new Map<string, { call: Call; res: ServerResponse }>();
-        f.handle((call, res) => {
-          pending.set(call.path, { call, res });
-          if (!paths.every((path) => pending.has(path))) return;
-          for (const path of [...paths].reverse()) {
-            const task = pending.get(path)!;
-            if (path.includes('/mcp'))
-              rpc(task.res, task.call.body.id, {
-                content: [
-                  { type: 'text', text: pageText },
-                  ...(failed ? [{ type: 'text', text: false }] : []),
-                ],
-                structuredContent: { score: 0, truncated: false },
-              });
-            else {
-              let body = payloads[path];
-              if (path === '/rest/web_search')
-                body = failed ? { search_result: [hit, { link: 'bad' }] } : search;
-              if (path === '/tf-search/') body = tinyfishSearch;
-              task.res.end(JSON.stringify(body));
-            }
+test('Model, Zhipu, Zhipu MCP and TinyFish run concurrently with stable output, retained failed evidence and isolated credentials', {
+  timeout: 5000,
+}, async (t) => {
+  const f = await fixture(t);
+  const order = ['tinyfish', 'zhipu-mcp', 'zhipu'] as const;
+  const paths = [
+    '/tf-search/',
+    '/gateway/web_search_prime/mcp',
+    '/rest/web_search',
+    '/model/responses',
+  ];
+  for (const failed of [false, true]) {
+    for (const format of ['json', 'markdown']) {
+      const pending = new Map<string, { call: Call; res: ServerResponse }>();
+      f.handle((call, res) => {
+        pending.set(call.path, { call, res });
+        if (!paths.every((path) => pending.has(path))) return;
+        for (const path of [...paths].reverse()) {
+          const task = pending.get(path)!;
+          if (path.includes('/mcp'))
+            rpc(task.res, task.call.body.id, {
+              content: [
+                { type: 'text', text: pageText },
+                ...(failed ? [{ type: 'text', text: false }] : []),
+              ],
+              structuredContent: { score: 0, truncated: false },
+            });
+          else {
+            let body = payloads[path];
+            if (path === '/rest/web_search')
+              body = failed ? { search_result: [hit, { link: 'bad' }] } : search;
+            if (path === '/tf-search/') body = tinyfishSearch;
+            task.res.end(JSON.stringify(body));
           }
-        });
-        f.calls.length = 0;
-        const file = join(f.root, `${failed}-${format}`);
-        const result = await f.run([
-          'search',
-          'q',
-          '--sources',
-          ['model', ...order].join(','),
-          '--format',
-          format,
-          '--output',
-          file,
-          '--verbose',
-          '--timeout',
-          '2',
-        ]);
-        assert.equal(result.exit, failed ? 6 : 0, result.channels.out);
-        const saved = readFileSync(file, 'utf8');
-        if (format === 'json') {
-          const value = JSON.parse(saved);
-          assert.deepEqual(
-            value.data.sources
-              .filter((source: { provider: string }) => source.provider !== 'model')
-              .map((s: JsonObject) => s.provider),
-            order,
-          );
-          assert.deepEqual(
-            value.data.sources.filter(
-              (source: { provider: string }) => source.provider !== 'model',
-            )[1].data.structured_content,
-            {
-              score: 0,
-              truncated: false,
-            },
-          );
-          assert.equal(
-            value.data.sources.filter(
-              (source: { provider: string }) => source.provider !== 'model',
-            )[2].data.results[0].refer,
-            hit.refer,
-          );
-          assert.ok(
-            value.data.sources
-              .filter((source: { provider: string }) => source.provider !== 'model')
-              .every((s: { data: JsonObject }) => s.data.provider === undefined),
-          );
-          if (failed)
-            assert.deepEqual(
-              value.error.details.failures.map((s: JsonObject) => s.provider),
-              ['zhipu-mcp', 'zhipu'],
-            );
-        } else {
-          assert.deepEqual(
-            markdownNodes(saved, 'ATXHeading2'),
-            [
-              text('en', 'modelAnswerLabel'),
-              ...order.map((provider) => providerName(provider, 'en')),
-            ].map((name) => `## ${name}`),
-          );
-          assert.ok(saved.includes(pageText));
-          assert.match(saved, /"score": 0/);
-          assert.match(saved, /"truncated": false/);
-          assert.ok(saved.includes(hit.content));
         }
-        for (const path of paths)
-          assert.equal(
-            f.calls.filter(
-              (c) =>
-                c.path === path &&
-                c.body.method !== 'initialize' &&
-                c.body.method !== 'notifications/initialized',
-            ).length,
-            1,
-          );
+      });
+      f.calls.length = 0;
+      const file = join(f.root, `${failed}-${format}`);
+      const result = await f.run([
+        'search',
+        'q',
+        '--sources',
+        ['model', ...order].join(','),
+        '--format',
+        format,
+        '--output',
+        file,
+        '--verbose',
+        '--timeout',
+        '2',
+      ]);
+      assert.equal(result.exit, failed ? 6 : 0, result.channels.out);
+      const saved = readFileSync(file, 'utf8');
+      if (format === 'json') {
+        const value = JSON.parse(saved);
+        assert.deepEqual(
+          value.data.sources
+            .filter((source: { provider: string }) => source.provider !== 'model')
+            .map((s: JsonObject) => s.provider),
+          order,
+        );
+        assert.deepEqual(
+          value.data.sources.filter(
+            (source: { provider: string }) => source.provider !== 'model',
+          )[1].data.structured_content,
+          {
+            score: 0,
+            truncated: false,
+          },
+        );
         assert.equal(
-          f.calls.find((c) => c.path === '/rest/web_search')?.headers.authorization,
-          'Bearer fixture-rest-key',
+          value.data.sources.filter(
+            (source: { provider: string }) => source.provider !== 'model',
+          )[2].data.results[0].refer,
+          hit.refer,
         );
         assert.ok(
-          f.calls
-            .filter((c) => c.path.endsWith('/mcp'))
-            .every((c) => c.headers.authorization === 'Bearer fixture-mcp-key'),
+          value.data.sources
+            .filter((source: { provider: string }) => source.provider !== 'model')
+            .every((s: { data: JsonObject }) => s.data.provider === undefined),
         );
-        assert.equal(
-          f.calls.find((c) => c.path === '/tf-search/')?.headers['x-api-key'],
-          'fixture-tinyfish-key',
+        if (failed)
+          assert.deepEqual(
+            value.error.details.failures.map((s: JsonObject) => s.provider),
+            ['zhipu-mcp', 'zhipu'],
+          );
+      } else {
+        assert.deepEqual(
+          markdownNodes(saved, 'ATXHeading2'),
+          [
+            text('en', 'modelAnswerLabel'),
+            ...order.map((provider) => providerName(provider, 'en')),
+          ].map((name) => `## ${name}`),
         );
-        const tool = f.calls.find((c) => c.body.method === 'tools/call');
-        assert.deepEqual(tool?.body.params, {
-          name: 'webSearchPrime',
-          arguments: { search_query: 'q' },
-        });
+        assert.ok(saved.includes(pageText));
+        assert.match(saved, /"score": 0/);
+        assert.match(saved, /"truncated": false/);
+        assert.ok(saved.includes(hit.content));
       }
+      for (const path of paths)
+        assert.equal(
+          f.calls.filter(
+            (c) =>
+              c.path === path &&
+              c.body.method !== 'initialize' &&
+              c.body.method !== 'notifications/initialized',
+          ).length,
+          1,
+        );
+      assert.equal(
+        f.calls.find((c) => c.path === '/rest/web_search')?.headers.authorization,
+        'Bearer fixture-rest-key',
+      );
+      assert.ok(
+        f.calls
+          .filter((c) => c.path.endsWith('/mcp'))
+          .every((c) => c.headers.authorization === 'Bearer fixture-mcp-key'),
+      );
+      assert.equal(
+        f.calls.find((c) => c.path === '/tf-search/')?.headers['x-api-key'],
+        'fixture-tinyfish-key',
+      );
+      const tool = f.calls.find((c) => c.body.method === 'tools/call');
+      assert.deepEqual(tool?.body.params, {
+        name: 'webSearchPrime',
+        arguments: { search_query: 'q' },
+      });
     }
-  },
-);
+  }
+});
 
 test('Default fetch tries configured services in order including REST before MCP and preserves explicit replacement', async (t) => {
   const f = await fixture(t);

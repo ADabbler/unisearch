@@ -148,94 +148,92 @@ test('Jina failed page data survives later AnySearch failures and successful ext
   assert.equal(success.json().data.results[0].metadata, undefined);
 });
 
-test(
-  'Model, Jina and AnySearch run concurrently with stable source order and complete JSON/Markdown files',
-  { timeout: 5000 },
-  async (t) => {
-    const f = await fixture(t);
-    Object.assign(f.env, {
-      UNISEARCH_MODEL_API_KEY: 'fixture-model',
-      UNISEARCH_JINA_API_KEY: 'fixture-jina',
+test('Model, Jina and AnySearch run concurrently with stable source order and complete JSON/Markdown files', {
+  timeout: 5000,
+}, async (t) => {
+  const f = await fixture(t);
+  Object.assign(f.env, {
+    UNISEARCH_MODEL_API_KEY: 'fixture-model',
+    UNISEARCH_JINA_API_KEY: 'fixture-jina',
+  });
+  f.save({ providers: { jina: { search: { limit: 2 } }, anysearch: { search: { limit: 3 } } } });
+  for (const format of ['json', 'markdown']) {
+    const pending = new Map<string, ServerResponse>();
+    f.handle((call, res) => {
+      pending.set(call.path, res);
+      const completion = ['/gateway/v1/search', '/searcher/search', '/model/responses'];
+      if (!completion.every((path) => pending.has(path))) return;
+      for (const path of completion) pending.get(path)!.end(JSON.stringify(replies[path]));
     });
-    f.save({ providers: { jina: { search: { limit: 2 } }, anysearch: { search: { limit: 3 } } } });
-    for (const format of ['json', 'markdown']) {
-      const pending = new Map<string, ServerResponse>();
-      f.handle((call, res) => {
-        pending.set(call.path, res);
-        const completion = ['/gateway/v1/search', '/searcher/search', '/model/responses'];
-        if (!completion.every((path) => pending.has(path))) return;
-        for (const path of completion) pending.get(path)!.end(JSON.stringify(replies[path]));
-      });
-      f.calls.length = 0;
-      const path = join(f.root, `combined.${format}`);
-      const result = await f.run([
-        'search',
-        'integration query',
-        '--sources',
-        'model,jina,anysearch',
-        '--format',
-        format,
-        '--output',
-        path,
-        '--verbose',
-        '--timeout',
-        '2',
-      ]);
-      assert.equal(result.exit, 0, result.channels.out);
-      assert.equal(f.calls.length, 3);
-      assert.deepEqual(f.calls.find((call) => call.path === '/searcher/search')?.body, {
-        q: 'integration query',
-        num: 2,
-        type: 'web',
-        fallback: false,
-      });
-      assert.deepEqual(f.calls.find((call) => call.path === '/gateway/v1/search')?.body, {
-        query: 'integration query',
-        max_results: 3,
-        format: 'markdown',
-      });
-      const saved = readFileSync(path, 'utf8');
-      if (format === 'json') {
-        const json = JSON.parse(saved);
-        const sources = json.data.sources.filter(
-          (source: { provider: string }) => source.provider !== 'model',
-        );
-        assert.deepEqual(
-          sources.map((source: JsonObject) => source.provider),
-          ['jina', 'anysearch'],
-        );
-        assert.equal(sources[0].data.results[0].text, page.content);
-        assert.deepEqual(sources[0].data.results[0].metadata, page.metadata);
-        assert.ok(
-          sources.every((source: { data: JsonObject }) => source.data.provider === undefined),
-        );
-        assert.equal(
-          json.meta.attempts.find((a: JsonObject) => a.provider === 'jina').billed_tokens,
-          17,
-        );
-      } else {
-        assert.deepEqual(
-          [...saved.matchAll(/^## (Jina|AnySearch)$/gm)].map((match) => match[1]),
-          ['Jina', 'AnySearch'],
-        );
-        assert.ok(saved.includes(page.content));
-        assert.ok(saved.includes(page.description));
-        assert.match(saved, /Model answer/);
-      }
-    }
-    const before = f.calls.length;
-    for (const overrides of [
-      { UNISEARCH_JINA_API_KEY: '' },
-      { UNISEARCH_ANYSEARCH_BASE_URL: 'bad' },
-    ]) {
-      assert.equal(
-        (await f.run(['search', 'q', '--sources', 'model,jina,anysearch'], overrides)).exit,
-        3,
+    f.calls.length = 0;
+    const path = join(f.root, `combined.${format}`);
+    const result = await f.run([
+      'search',
+      'integration query',
+      '--sources',
+      'model,jina,anysearch',
+      '--format',
+      format,
+      '--output',
+      path,
+      '--verbose',
+      '--timeout',
+      '2',
+    ]);
+    assert.equal(result.exit, 0, result.channels.out);
+    assert.equal(f.calls.length, 3);
+    assert.deepEqual(f.calls.find((call) => call.path === '/searcher/search')?.body, {
+      q: 'integration query',
+      num: 2,
+      type: 'web',
+      fallback: false,
+    });
+    assert.deepEqual(f.calls.find((call) => call.path === '/gateway/v1/search')?.body, {
+      query: 'integration query',
+      max_results: 3,
+      format: 'markdown',
+    });
+    const saved = readFileSync(path, 'utf8');
+    if (format === 'json') {
+      const json = JSON.parse(saved);
+      const sources = json.data.sources.filter(
+        (source: { provider: string }) => source.provider !== 'model',
       );
+      assert.deepEqual(
+        sources.map((source: JsonObject) => source.provider),
+        ['jina', 'anysearch'],
+      );
+      assert.equal(sources[0].data.results[0].text, page.content);
+      assert.deepEqual(sources[0].data.results[0].metadata, page.metadata);
+      assert.ok(
+        sources.every((source: { data: JsonObject }) => source.data.provider === undefined),
+      );
+      assert.equal(
+        json.meta.attempts.find((a: JsonObject) => a.provider === 'jina').billed_tokens,
+        17,
+      );
+    } else {
+      assert.deepEqual(
+        [...saved.matchAll(/^## (Jina|AnySearch)$/gm)].map((match) => match[1]),
+        ['Jina', 'AnySearch'],
+      );
+      assert.ok(saved.includes(page.content));
+      assert.ok(saved.includes(page.description));
+      assert.match(saved, /Model answer/);
     }
-    assert.equal(f.calls.length, before);
-  },
-);
+  }
+  const before = f.calls.length;
+  for (const overrides of [
+    { UNISEARCH_JINA_API_KEY: '' },
+    { UNISEARCH_ANYSEARCH_BASE_URL: 'bad' },
+  ]) {
+    assert.equal(
+      (await f.run(['search', 'q', '--sources', 'model,jina,anysearch'], overrides)).exit,
+      3,
+    );
+  }
+  assert.equal(f.calls.length, before);
+});
 
 test('Combined Jina and AnySearch failures retain independent evidence and redact each other’s credentials', async (t) => {
   const f = await fixture(t);

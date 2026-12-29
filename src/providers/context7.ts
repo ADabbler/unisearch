@@ -79,7 +79,8 @@ export type DocsData = {
     libraries?: { library_id: string; library_own?: string[]; library_team?: string[] }[];
   };
   version?:
-    Version | { status: 'verified' | 'unverified'; requested?: string; libraries: Version[] };
+    | Version
+    | { status: 'verified' | 'unverified'; requested?: string; libraries: Version[] };
 };
 export type FetchData = {
   provider: 'ctx7';

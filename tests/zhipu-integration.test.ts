@@ -12,54 +12,51 @@ const keys = {
   UNISEARCH_MODEL_API_KEY: 'fixture-model-key',
 };
 
-test(
-  'Root search runs Zhipu and other sources concurrently and preserves the explicit output order',
-  { timeout: 5000 },
-  async (t) => {
-    const f = await fixture(t);
-    const pending: { path: string; res: ServerResponse }[] = [];
-    f.handle((call, res) => {
-      pending.push({ path: call.path, res });
-      if (pending.length === 3)
-        for (const task of [...pending].reverse())
-          task.res.end(JSON.stringify(payloads[task.path]));
-    });
-    const result = await f.run(
-      ['search', 'q', '--sources', 'model,zhipu,exa', '--format=json', '--verbose'],
-      keys,
-    );
-    assert.equal(result.exit, 0);
-    assert.deepEqual(
-      result
-        .json()
-        .data.sources.filter((source: { provider: string }) => source.provider !== 'model')
-        .map((s: JsonObject) => s.provider),
-      ['zhipu', 'exa'],
-    );
-    assert.equal(
-      result
-        .json()
-        .data.sources.filter((source: { provider: string }) => source.provider !== 'model')[0].data
-        .provider,
-      undefined,
-    );
-    assert.equal(
-      result
-        .json()
-        .data.sources.filter((source: { provider: string }) => source.provider !== 'model')[0].data
-        .search_engine,
-      'search_std',
-    );
-    assert.equal(
-      f.calls.find((call) => call.path === '/gateway/web_search')?.headers.authorization,
-      'Bearer fixture-zhipu-key',
-    );
-    assert.equal(
-      f.calls.find((call) => call.path === '/exa/search')?.headers['x-api-key'],
-      'fixture-exa-key',
-    );
-  },
-);
+test('Root search runs Zhipu and other sources concurrently and preserves the explicit output order', {
+  timeout: 5000,
+}, async (t) => {
+  const f = await fixture(t);
+  const pending: { path: string; res: ServerResponse }[] = [];
+  f.handle((call, res) => {
+    pending.push({ path: call.path, res });
+    if (pending.length === 3)
+      for (const task of [...pending].reverse()) task.res.end(JSON.stringify(payloads[task.path]));
+  });
+  const result = await f.run(
+    ['search', 'q', '--sources', 'model,zhipu,exa', '--format=json', '--verbose'],
+    keys,
+  );
+  assert.equal(result.exit, 0);
+  assert.deepEqual(
+    result
+      .json()
+      .data.sources.filter((source: { provider: string }) => source.provider !== 'model')
+      .map((s: JsonObject) => s.provider),
+    ['zhipu', 'exa'],
+  );
+  assert.equal(
+    result
+      .json()
+      .data.sources.filter((source: { provider: string }) => source.provider !== 'model')[0].data
+      .provider,
+    undefined,
+  );
+  assert.equal(
+    result
+      .json()
+      .data.sources.filter((source: { provider: string }) => source.provider !== 'model')[0].data
+      .search_engine,
+    'search_std',
+  );
+  assert.equal(
+    f.calls.find((call) => call.path === '/gateway/web_search')?.headers.authorization,
+    'Bearer fixture-zhipu-key',
+  );
+  assert.equal(
+    f.calls.find((call) => call.path === '/exa/search')?.headers['x-api-key'],
+    'fixture-exa-key',
+  );
+});
 
 test('Root search preserves failed Zhipu evidence, accepts empty results and never reissues supplements on model fallback', async (t) => {
   const f = await fixture(t);

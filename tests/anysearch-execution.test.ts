@@ -137,46 +137,44 @@ test('AnySearch authentication never retries anonymously and diagnostics redact 
   }
 });
 
-test(
-  'AnySearch 402 closes an unfinished sensitive body without decoding, retaining only the header ID',
-  { timeout: 5000 },
-  async (t) => {
-    const f = await fixture(t);
-    const original = readFileSync(f.file, 'utf8');
-    const output = join(f.root, 'saved.json');
-    writeFileSync(output, 'original');
-    for (const header of [undefined, 'gateway/non-uuid-id']) {
-      f.handle((_call, res) => {
-        res.writeHead(402, header ? { 'x-request-id': header } : {});
-        res.write(
-          JSON.stringify({
-            code: -1,
-            request_id: 'body-only-id',
-            message: 'new-password',
-            data: { username: 'new-user', password: 'new-password', api_key: 'new-key' },
-          }),
-        );
-        // Deliberately leave the body open: the operation must cancel rather than consume it.
-      });
-      for (const format of ['json', 'markdown']) {
-        const result = await f.run(
-          ['anysearch', 'search', 'q', '--verbose', '--format', format, '--output', output],
-          { UNISEARCH_RETRIES: '2' },
-        );
-        assert.equal(result.exit, 4);
-        assert.doesNotMatch(
-          result.channels.out + result.channels.err + readFileSync(output, 'utf8'),
-          /new-user|new-password|new-key|body-only-id/,
-        );
-        if (format === 'json') assert.equal(result.json().error.details.request_id, header);
-        assert.equal(readFileSync(output, 'utf8'), 'original');
-      }
+test('AnySearch 402 closes an unfinished sensitive body without decoding, retaining only the header ID', {
+  timeout: 5000,
+}, async (t) => {
+  const f = await fixture(t);
+  const original = readFileSync(f.file, 'utf8');
+  const output = join(f.root, 'saved.json');
+  writeFileSync(output, 'original');
+  for (const header of [undefined, 'gateway/non-uuid-id']) {
+    f.handle((_call, res) => {
+      res.writeHead(402, header ? { 'x-request-id': header } : {});
+      res.write(
+        JSON.stringify({
+          code: -1,
+          request_id: 'body-only-id',
+          message: 'new-password',
+          data: { username: 'new-user', password: 'new-password', api_key: 'new-key' },
+        }),
+      );
+      // Deliberately leave the body open: the operation must cancel rather than consume it.
+    });
+    for (const format of ['json', 'markdown']) {
+      const result = await f.run(
+        ['anysearch', 'search', 'q', '--verbose', '--format', format, '--output', output],
+        { UNISEARCH_RETRIES: '2' },
+      );
+      assert.equal(result.exit, 4);
+      assert.doesNotMatch(
+        result.channels.out + result.channels.err + readFileSync(output, 'utf8'),
+        /new-user|new-password|new-key|body-only-id/,
+      );
+      if (format === 'json') assert.equal(result.json().error.details.request_id, header);
+      assert.equal(readFileSync(output, 'utf8'), 'original');
     }
-    assert.equal(f.calls.length, 4);
-    assert.equal(readFileSync(f.file, 'utf8'), original);
-    assert.deepEqual(readdirSync(f.root).sort(), ['config.json', 'saved.json']);
-  },
-);
+  }
+  assert.equal(f.calls.length, 4);
+  assert.equal(readFileSync(f.file, 'utf8'), original);
+  assert.deepEqual(readdirSync(f.root).sort(), ['config.json', 'saved.json']);
+});
 
 test('AnySearch late successful responses remain retryable while malformed responses do not', async (t) => {
   const f = await fixture(t);

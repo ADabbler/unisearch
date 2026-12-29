@@ -30,7 +30,7 @@ See the [design overview](docs/en/design.md) for retrieval workflows and failure
 ## Checks
 
 - `npm run typecheck`: Check source and test types without emitting files.
-- `npm run format:check`: Check formatting. Use `npm run format` to format the repository, or invoke the local Prettier binary on the files you changed.
+- `npm run format:check`: Check formatting with Biome. Run `npm run format` for the whole repository or `npm run format -- <paths...>` for specific files.
 - `npm test`: Clean generated outputs, compile source and tests, and run the Node test suite.
 - `npm run check:package`: Build and verify package contents, installation, upgrades, and preservation of configuration and Skills after uninstalling.
 - `npm run check`: Run the complete formatting, type, test, and package checks used by CI.

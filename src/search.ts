@@ -362,8 +362,8 @@ export async function combinedSearch(
           const { data: _selection, ...result } = selected.result;
           return { ...selected, result } as Outcome<CombinedData>;
         }
-        sources = selected.result.data!.map((id) =>
-          plan.sources.find((source) => source.provider === id)!,
+        sources = selected.result.data!.map(
+          (id) => plan.sources.find((source) => source.provider === id)!,
         );
       }
       const parameters = sources.flatMap((source) =>

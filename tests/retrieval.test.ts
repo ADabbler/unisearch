@@ -572,51 +572,50 @@ test('Permanent transport errors can switch, programming errors stop and retain 
   assert.equal((await f.run(['map', url, '--format=json'])).json().data.provider, 'firecrawl');
 });
 
-test(
-  'SIGINT in a root retrieval leaves an existing output file unchanged',
-  { skip: process.platform === 'win32', timeout: 5000 },
-  async (t) => {
-    const f = await fixture(t);
-    f.save({ fetch: { providers: ['firecrawl', 'tavily'] } });
-    const output = join(f.root, 'old.json');
-    writeFileSync(output, 'original');
-    const received = Promise.withResolvers<void>();
-    f.handle((_path, res) => {
-      res.writeHead(200);
-      res.write('{"results":');
-      received.resolve();
-    });
-    const child = spawn(
-      process.execPath,
-      [resolve('dist/cli.js'), 'fetch', url, '--format=json', '--output', output],
-      { cwd: f.root, env: f.env },
-    );
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (chunk) => {
-      stdout += chunk.toString();
-    });
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk.toString();
-    });
-    const closed = once(child, 'close');
-    t.after(() => {
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-    });
-    const earlyExit = await Promise.race([received.promise, closed]);
-    assert.equal(earlyExit, undefined, `CLI exited before requesting the fixture.\n${stderr}`);
-    assert.ok(child.kill('SIGINT'));
-    const [code, signal] = await closed;
-    assert.equal(code, 130, stderr);
-    assert.equal(signal, null);
-    const result = JSON.parse(stdout);
-    assert.equal(result.error.code, 'CANCELLED');
-    assert.equal(result.data, undefined);
-    assert.equal(f.calls.length, 1);
-    assert.equal(readFileSync(output, 'utf8'), 'original');
-    assert.deepEqual(readdirSync(f.root).sort(), ['config.json', 'old.json']);
-  },
-);
+test('SIGINT in a root retrieval leaves an existing output file unchanged', {
+  skip: process.platform === 'win32',
+  timeout: 5000,
+}, async (t) => {
+  const f = await fixture(t);
+  f.save({ fetch: { providers: ['firecrawl', 'tavily'] } });
+  const output = join(f.root, 'old.json');
+  writeFileSync(output, 'original');
+  const received = Promise.withResolvers<void>();
+  f.handle((_path, res) => {
+    res.writeHead(200);
+    res.write('{"results":');
+    received.resolve();
+  });
+  const child = spawn(
+    process.execPath,
+    [resolve('dist/cli.js'), 'fetch', url, '--format=json', '--output', output],
+    { cwd: f.root, env: f.env },
+  );
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => {
+    stdout += chunk.toString();
+  });
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk.toString();
+  });
+  const closed = once(child, 'close');
+  t.after(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+  });
+  const earlyExit = await Promise.race([received.promise, closed]);
+  assert.equal(earlyExit, undefined, `CLI exited before requesting the fixture.\n${stderr}`);
+  assert.ok(child.kill('SIGINT'));
+  const [code, signal] = await closed;
+  assert.equal(code, 130, stderr);
+  assert.equal(signal, null);
+  const result = JSON.parse(stdout);
+  assert.equal(result.error.code, 'CANCELLED');
+  assert.equal(result.data, undefined);
+  assert.equal(f.calls.length, 1);
+  assert.equal(readFileSync(output, 'utf8'), 'original');
+  assert.deepEqual(readdirSync(f.root).sort(), ['config.json', 'old.json']);
+});
 
 test('Native slow body cancellation preserves earlier complete data and reports the started service', async (t) => {
   const f = await fixture(t);

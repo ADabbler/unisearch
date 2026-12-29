@@ -22,7 +22,7 @@ Use Node.js 24 or newer and npm. Install locked dependencies with `npm ci --igno
 - `npm run typecheck`: Type-check source and tests without emitting files.
 - `npm run build`: Compile source into `dist/`.
 - `npm test`: Clean build outputs, compile source and tests, and run `node:test`.
-- `npm run format:check`: Check repository formatting with Prettier.
+- `npm run format:check`: Check repository formatting with Biome.
 - `npm run check:package`: Build, inspect package contents, and verify an isolated installation.
 - `npm run check`: Run the complete CI check sequence.
 

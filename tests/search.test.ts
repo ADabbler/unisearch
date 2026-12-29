@@ -713,76 +713,74 @@ test('Verbose execution details remain outside Markdown files', async (t) => {
   assert.doesNotMatch(readFileSync(file, 'utf8'), /HTTP 200/);
 });
 
-test(
-  'Search SIGINT cancels a pending model stream and reports completed Exa data',
-  { timeout: 5000 },
-  async (t) => {
-    const root = temporary(t);
-    const output = join(root, 'old.json');
-    writeFileSync(output, 'old');
-    const modelRequested = Promise.withResolvers<void>();
-    const exaRead = Promise.withResolvers<void>();
-    const hit = { url: 'https://example.org/exa', title: 'Completed Exa result' };
-    const base = await server(t, (req, res) => {
-      if (req.url === '/search') {
-        res.end(JSON.stringify({ results: [hit] }));
-      } else {
-        assert.equal(req.url, '/responses');
-        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-        res.write('data: {"type":"response.output_text.delta","delta":"partial"}\n\n');
-        modelRequested.resolve();
-      }
-    });
-    const nativeFetch = globalThis.fetch;
-    t.mock.method(globalThis, 'fetch', async (...args: Parameters<typeof fetch>) => {
-      const response = await nativeFetch(...args);
-      if (String(args[0]) === `${base}/search`) {
-        const arrayBuffer = response.arrayBuffer.bind(response);
-        response.arrayBuffer = async () => {
-          const bytes = await arrayBuffer();
-          // Let Exa map the completed body before the CLI handles the signal.
-          setImmediate(exaRead.resolve);
-          return bytes;
-        };
-      }
-      return response;
-    });
-    const channels = capture();
-    const pending = createCli('test', {
-      config: context(root, {
-        ...env,
-        UNISEARCH_MODEL_BASE_URL: base,
-        UNISEARCH_EXA_BASE_URL: base,
-      }),
-      channels,
-    }).run([
-      'search',
-      'q',
-      '--stream',
-      '--sources',
-      'model,exa',
-      '--format=json',
-      '--output',
-      output,
-    ]);
+test('Search SIGINT cancels a pending model stream and reports completed Exa data', {
+  timeout: 5000,
+}, async (t) => {
+  const root = temporary(t);
+  const output = join(root, 'old.json');
+  writeFileSync(output, 'old');
+  const modelRequested = Promise.withResolvers<void>();
+  const exaRead = Promise.withResolvers<void>();
+  const hit = { url: 'https://example.org/exa', title: 'Completed Exa result' };
+  const base = await server(t, (req, res) => {
+    if (req.url === '/search') {
+      res.end(JSON.stringify({ results: [hit] }));
+    } else {
+      assert.equal(req.url, '/responses');
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      res.write('data: {"type":"response.output_text.delta","delta":"partial"}\n\n');
+      modelRequested.resolve();
+    }
+  });
+  const nativeFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (...args: Parameters<typeof fetch>) => {
+    const response = await nativeFetch(...args);
+    if (String(args[0]) === `${base}/search`) {
+      const arrayBuffer = response.arrayBuffer.bind(response);
+      response.arrayBuffer = async () => {
+        const bytes = await arrayBuffer();
+        // Let Exa map the completed body before the CLI handles the signal.
+        setImmediate(exaRead.resolve);
+        return bytes;
+      };
+    }
+    return response;
+  });
+  const channels = capture();
+  const pending = createCli('test', {
+    config: context(root, {
+      ...env,
+      UNISEARCH_MODEL_BASE_URL: base,
+      UNISEARCH_EXA_BASE_URL: base,
+    }),
+    channels,
+  }).run([
+    'search',
+    'q',
+    '--stream',
+    '--sources',
+    'model,exa',
+    '--format=json',
+    '--output',
+    output,
+  ]);
 
-    const earlyExit = await Promise.race([
-      Promise.all([modelRequested.promise, exaRead.promise]).then(() => undefined),
-      pending,
-    ]);
-    assert.equal(
-      earlyExit,
-      undefined,
-      `Search exited before both providers were ready.\n${channels.out}${channels.err}`,
-    );
-    process.emit('SIGINT');
-    assert.equal(await pending, 130);
-    const result = JSON.parse(channels.out);
-    assert.equal(result.error.code, 'CANCELLED');
-    assert.deepEqual(result.data, { sources: [{ provider: 'exa', data: { results: [hit] } }] });
-    assert.equal(readFileSync(output, 'utf8'), 'old');
-  },
-);
+  const earlyExit = await Promise.race([
+    Promise.all([modelRequested.promise, exaRead.promise]).then(() => undefined),
+    pending,
+  ]);
+  assert.equal(
+    earlyExit,
+    undefined,
+    `Search exited before both providers were ready.\n${channels.out}${channels.err}`,
+  );
+  process.emit('SIGINT');
+  assert.equal(await pending, 130);
+  const result = JSON.parse(channels.out);
+  assert.equal(result.error.code, 'CANCELLED');
+  assert.deepEqual(result.data, { sources: [{ provider: 'exa', data: { results: [hit] } }] });
+  assert.equal(readFileSync(output, 'utf8'), 'old');
+});
 
 test('Standalone answers render before citations and combined answers stay inside their source group', () => {
   const body = '## Answer\n\n```js\nexample()\n```';

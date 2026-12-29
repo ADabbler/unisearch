@@ -142,60 +142,58 @@ test('Zhipu MCP unified fetch retains verified body after later failures and sha
   assert.deepEqual(caps, [4000, 2500]);
 });
 
-test(
-  'Zhipu MCP supplement starts alongside model and Exa and preserves order when responses finish in reverse',
-  { timeout: 5000 },
-  async (t) => {
-    const f = await fixture(t);
-    Object.assign(f.env, {
-      UNISEARCH_MODEL_API_KEY: 'fixture-model',
-      UNISEARCH_MODEL_BASE_URL: `${f.base}/model`,
-      UNISEARCH_MODEL_ID: 'example',
-      UNISEARCH_EXA_API_KEY: 'fixture-exa',
-      UNISEARCH_EXA_BASE_URL: `${f.base}/exa`,
-    });
-    const waiting = new Map<string, { res: ServerResponse; id: unknown }>();
-    f.handle((call, res) => {
-      waiting.set(call.path, { res, id: call.body.id });
-      if (waiting.size !== 3) return;
-      for (const [path, item] of [...waiting.entries()].reverse()) {
-        if (path.startsWith('/gateway'))
-          rpc(item.res, item.id, { content: [{ type: 'text', text: 'MCP evidence' }] });
-        else
-          item.res.end(
-            JSON.stringify(
-              path === '/model/responses'
-                ? modelResult
-                : { results: [{ url: pageUrl, title: 'Exa page' }] },
-            ),
-          );
-      }
-    });
-    const result = await f.run([
-      'search',
-      'q',
-      '--sources',
-      'model,zhipu-mcp,exa',
-      '--format=json',
-      '--timeout',
-      '2',
-    ]);
-    assert.equal(result.exit, 0, result.channels.out);
-    assert.deepEqual(
-      result
-        .json()
-        .data.sources.filter((source: { provider: string }) => source.provider !== 'model')
-        .map((source: JsonObject) => source.provider),
-      ['zhipu-mcp', 'exa'],
-    );
-    assert.deepEqual(
-      result
-        .json()
-        .data.sources.filter((source: { provider: string }) => source.provider !== 'model')[0].data,
-      { text: 'MCP evidence' },
-    );
-  },
-);
+test('Zhipu MCP supplement starts alongside model and Exa and preserves order when responses finish in reverse', {
+  timeout: 5000,
+}, async (t) => {
+  const f = await fixture(t);
+  Object.assign(f.env, {
+    UNISEARCH_MODEL_API_KEY: 'fixture-model',
+    UNISEARCH_MODEL_BASE_URL: `${f.base}/model`,
+    UNISEARCH_MODEL_ID: 'example',
+    UNISEARCH_EXA_API_KEY: 'fixture-exa',
+    UNISEARCH_EXA_BASE_URL: `${f.base}/exa`,
+  });
+  const waiting = new Map<string, { res: ServerResponse; id: unknown }>();
+  f.handle((call, res) => {
+    waiting.set(call.path, { res, id: call.body.id });
+    if (waiting.size !== 3) return;
+    for (const [path, item] of [...waiting.entries()].reverse()) {
+      if (path.startsWith('/gateway'))
+        rpc(item.res, item.id, { content: [{ type: 'text', text: 'MCP evidence' }] });
+      else
+        item.res.end(
+          JSON.stringify(
+            path === '/model/responses'
+              ? modelResult
+              : { results: [{ url: pageUrl, title: 'Exa page' }] },
+          ),
+        );
+    }
+  });
+  const result = await f.run([
+    'search',
+    'q',
+    '--sources',
+    'model,zhipu-mcp,exa',
+    '--format=json',
+    '--timeout',
+    '2',
+  ]);
+  assert.equal(result.exit, 0, result.channels.out);
+  assert.deepEqual(
+    result
+      .json()
+      .data.sources.filter((source: { provider: string }) => source.provider !== 'model')
+      .map((source: JsonObject) => source.provider),
+    ['zhipu-mcp', 'exa'],
+  );
+  assert.deepEqual(
+    result
+      .json()
+      .data.sources.filter((source: { provider: string }) => source.provider !== 'model')[0].data,
+    { text: 'MCP evidence' },
+  );
+});
 
 test('Zhipu MCP failed supplements retain evidence even when every task fails, and model fallback never repeats the tool', async (t) => {
   const f = await fixture(t);

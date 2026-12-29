@@ -30,7 +30,7 @@ npm run dev -- --help
 ## 开发检查
 
 - `npm run typecheck`：检查源码与测试类型，不生成文件。
-- `npm run format:check`：检查格式。使用 `npm run format` 格式化仓库，或用本地 Prettier 只格式化修改的文件。
+- `npm run format:check`：用 Biome 检查格式。运行 `npm run format` 格式化整个仓库，或用 `npm run format -- <路径...>` 格式化指定文件。
 - `npm test`：清理生成目录，编译源码与测试，再运行 Node 测试。
 - `npm run check:package`：构建并验证安装包内容、安装、升级，以及卸载后保留配置和 Skill 的行为。
 - `npm run check`：运行 CI 使用的完整格式、类型、测试与包检查。

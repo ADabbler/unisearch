@@ -467,8 +467,7 @@ test('Unified fetch omits Exa length limits, respects default order and only che
   const f = await fixture(t);
   const defaults = (await f.run(['config', 'get', 'fetch.providers'])).json().data
     .value as string[];
-  assert.ok(defaults.indexOf('firecrawl') < defaults.indexOf('exa'));
-  assert.ok(defaults.indexOf('exa') < defaults.indexOf('tavily'));
+  assert.deepEqual(defaults.slice(0, 4), ['firecrawl', 'keenable', 'exa', 'tavily']);
   assert.equal((await f.run(['fetch', a, '--format=json'])).json().data.provider, 'firecrawl');
   f.replies['/firecrawl/scrape'] = { status: 401, body: {} };
   const exa = await f.run(['fetch', a, '--format=json']);

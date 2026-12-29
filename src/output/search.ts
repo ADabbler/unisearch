@@ -13,6 +13,7 @@ import { renderMcp } from './zhipu-mcp.js';
 import { renderSearch as renderAnySearch } from './anysearch.js';
 import { renderSearch as renderTinyfish } from './tinyfish.js';
 import { renderSearch as renderDeepseek } from './deepseek.js';
+import { renderSearch as renderKeenableSearch } from './keenable.js';
 
 function renderSource(
   source: CombinedData['sources'][number],
@@ -43,6 +44,8 @@ function renderSource(
       return renderAnySearch({ provider, ...data }, language, level, !grouped);
     case 'exa':
       return renderSearch({ provider, ...data }, language, level, !grouped);
+    case 'keenable':
+      return renderKeenableSearch({ provider, ...data }, language, level, !grouped);
     case 'tavily':
       return renderTavilySearch({ provider, ...data }, language, level, !grouped);
     case 'jina':

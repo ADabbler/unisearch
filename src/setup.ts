@@ -37,6 +37,7 @@ import type { ErrorDetails, JsonObject, JsonValue, Outcome } from './result.js';
 export const setupFields: Record<Provider, string[]> = {
   model: ['base_url', 'protocol', 'api_key', 'model.id', 'model.effort'],
   exa: ['base_url', 'api_key'],
+  keenable: ['base_url', 'api_key'],
   ctx7: ['base_url', 'api_key'],
   sciverse: ['base_url', 'api_key'],
   anysearch: ['base_url', 'api_key'],
@@ -68,6 +69,7 @@ const serviceStatusLabels: Record<State | 'partial', StatusLabel> = {
 const serviceDescriptions: Record<Provider, MessageKey> = {
   model: 'modelSetupDescription',
   exa: 'exaSetupDescription',
+  keenable: 'keenableSetupDescription',
   tavily: 'tavilySetupDescription',
   firecrawl: 'firecrawlSetupDescription',
   ctx7: 'ctx7SetupDescription',

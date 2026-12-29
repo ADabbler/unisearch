@@ -5,6 +5,7 @@ import { text } from './i18n/messages.js';
 import type { Language } from './i18n/messages.js';
 import { exaRequestLimit, prepareSearch, requestSearch } from './providers/exa.js';
 import type { SearchRequest, SearchData } from './providers/exa.js';
+import * as keenable from './providers/keenable.js';
 import * as firecrawl from './providers/firecrawl.js';
 import * as jina from './providers/jina.js';
 import * as zhipu from './providers/zhipu.js';
@@ -53,12 +54,14 @@ export type SourcePlan =
   | { provider: 'zhipu-mcp'; request: zhipuMcp.Request }
   | { provider: 'anysearch'; request: anysearch.Request<'search'> }
   | { provider: 'exa'; request: SearchRequest }
+  | { provider: 'keenable'; request: keenable.SearchRequest }
   | { provider: 'firecrawl'; request: firecrawl.SearchRequest }
   | { provider: 'jina'; request: jina.SearchRequest }
   | { provider: 'tavily'; request: TavilySearchRequest }
   | { provider: 'deepseek'; request: deepseek.SearchRequest };
 type SourceData =
   | SearchData
+  | keenable.SearchData
   | FirecrawlData
   | TavilySearchData
   | JinaData
@@ -76,6 +79,7 @@ type SearchSource =
   | { provider: 'anysearch'; data: Omit<anysearch.SearchData, 'provider'> }
   | { provider: 'tavily'; data: Pick<TavilySearchData, 'results'> }
   | { provider: 'exa'; data: Pick<SearchData, 'results' | 'warnings' | 'notices' | 'output'> }
+  | { provider: 'keenable'; data: Pick<keenable.SearchData, 'results' | 'warnings' | 'warning'> }
   | { provider: 'firecrawl'; data: Pick<FirecrawlData, 'results' | 'warnings'> }
   | { provider: 'deepseek'; data: Pick<DeepseekData, 'results'> };
 export type CombinedData = JsonObject & {
@@ -179,6 +183,11 @@ export function prepareCombinedSearch(
           provider,
           request: prepareSearch(query, { timeout }, values, env, language),
         };
+      case 'keenable':
+        return {
+          provider,
+          request: keenable.prepareSearch(query, { timeout }, values, env, language),
+        };
       case 'tavily':
         return {
           provider,
@@ -274,6 +283,8 @@ export async function combinedSearch(
               return tinyfish.request(source.request, context, language, options.transport);
             case 'exa':
               return requestSearch(source.request, context, language, options.transport);
+            case 'keenable':
+              return keenable.requestSearch(source.request, context, language, options.transport);
             case 'jina':
               return jina.request(source.request, context, language, options.transport);
             case 'tavily':
@@ -294,6 +305,7 @@ export async function combinedSearch(
             anysearch: anysearch.requestLimit,
             tinyfish: tinyfish.requestLimits.search,
             exa: exaRequestLimit,
+            keenable: keenable.keenableRequestLimit,
             jina: jina.requestLimit,
             tavily: tavilyRequestLimits.search,
             firecrawl: firecrawl.requestLimits.search,

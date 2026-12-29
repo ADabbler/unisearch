@@ -4,7 +4,7 @@ import type { Language } from '../i18n/messages.js';
 import type { RetrievalData } from '../retrieval.js';
 import { contentInfo, renderMapLinks, warnings } from './firecrawl.js';
 import { contentSources } from './exa.js';
-import { fenced, inline, renderPages } from './markdown.js';
+import { blockField, fenced, inline, linkListItem, renderPages } from './markdown.js';
 import { renderJina } from './jina.js';
 import { renderZhipu } from './zhipu.js';
 import { renderFetch as renderTinyfish } from './tinyfish.js';
@@ -17,8 +17,7 @@ export function renderRetrieval(data: RetrievalData, language: Language): string
     return renderMcp({ ...data, provider: 'zhipu-mcp' }, language, 'fetch');
   if (data.provider === 'jina' && 'results' in data)
     return renderJina({ provider: 'jina', results: data.results }, language);
-  if (data.provider === 'tinyfish' && 'results' in data)
-    return renderTinyfish({ provider: 'tinyfish', results: data.results }, language);
+  if (data.provider === 'tinyfish' && 'results' in data) return renderTinyfish(data, language);
   const source = sourceLabel(data.provider, language);
   const notes = warnings(data.warnings, language);
   if ('links' in data) return [source, ...notes, renderMapLinks(data.links, language)].join('\n\n');
@@ -38,6 +37,14 @@ export function renderRetrieval(data: RetrievalData, language: Language): string
       if (metadata.length) sections.push(metadata.join(' · '));
       sections.push(...contentInfo(page, language));
       if (page.text) sections.push(single ? page.text : fenced(page.text));
+      if (page.links?.length) {
+        const links = page.links.map(({ url, text }) => linkListItem(url, text));
+        sections.push(blockField(language, 'pageLinksLabel', links.join('\n')));
+      }
+      if (page.images?.length) {
+        const images = page.images.map(({ url, alt }) => linkListItem(url, alt));
+        sections.push(blockField(language, 'imageLinksLabel', images.join('\n')));
+      }
       return sections;
     },
     [...notes, ...contentSources(data.content_sources, language)],

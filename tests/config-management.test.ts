@@ -134,6 +134,7 @@ test('Configuration sections and providers share display order without reorderin
   const order = [
     'model',
     'exa',
+    'keenable',
     'tavily',
     'firecrawl',
     'ctx7',

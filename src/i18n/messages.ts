@@ -74,6 +74,8 @@ const messages = {
 
   noResults: ['未找到结果', 'No results found'],
   noSiteLinks: ['未发现站点链接', 'No site links found'],
+  pageLinksLabel: ['页面链接', 'Page links'],
+  imageLinksLabel: ['图片链接', 'Image links'],
   publishedLabel: ['发布日期', 'Published'],
   siteLabel: ['站点', 'Site'],
   authorLabel: ['作者', 'Author'],
@@ -301,6 +303,10 @@ const messages = {
   setupSelectServices: ['选择要配置的服务', 'Select services to configure'],
   modelSetupDescription: ['根据搜索结果回答问题', 'Answer questions using search results'],
   exaSetupDescription: ['语义搜索与网页读取', 'Semantic web search and page reading'],
+  keenableSetupDescription: [
+    '搜索网页、批量读取正文、按提示词提取答案',
+    'Web search, batch reading, and answers from pages',
+  ],
   tavilySetupDescription: [
     '搜索网页、提取正文、查找站内链接',
     'Web search, page extraction, and site links',
@@ -476,8 +482,8 @@ const messages = {
   ],
   searchSummary: ['使用选定来源进行搜索', 'Search using selected sources'],
   sourcesOption: [
-    '本次搜索来源，逗号分隔，跳过自动选择搜索来源；支持已启用的 model、exa、tavily、firecrawl、jina、zhipu、zhipu-mcp、anysearch、tinyfish、deepseek',
-    'Sources for this call, comma-separated, bypassing automatic search source selection; choose enabled services: model, exa, tavily, firecrawl, jina, zhipu, zhipu-mcp, anysearch, tinyfish, deepseek',
+    '本次搜索来源，逗号分隔，跳过自动选择搜索来源；支持已启用的 model、exa、keenable、tavily、firecrawl、jina、zhipu、zhipu-mcp、anysearch、tinyfish、deepseek',
+    'Sources for this call, comma-separated, bypassing automatic search source selection; choose enabled services: model, exa, keenable, tavily, firecrawl, jina, zhipu, zhipu-mcp, anysearch, tinyfish, deepseek',
   ],
   autoOption: [
     '本次启用自动选择搜索来源',
@@ -692,6 +698,191 @@ const messages = {
   exaContentSourceLabel: ['获取方式', 'Retrieval source'],
   exaUpstreamNoticeLabel: ['结果提示', 'Result notice'],
   exaSynthesis: ['综合结果', 'Synthesis'],
+
+  // Keenable
+  keenableCommand: ['Keenable 搜索与网页读取', 'Keenable search and page reading'],
+  keenableSearchDescription: ['搜索网页，返回链接和摘要', 'Search the web for links and snippets'],
+  keenableFetch: [
+    '一次读取 1–20 个网页的 Markdown 正文',
+    'Read 1–20 pages as Markdown in one request',
+  ],
+  keenableQueryArgument: [
+    '搜索词。未指定 --exclude-domains 时，单独输入 URL 或带路径的 site: 条件会直接读取该页',
+    'Search terms. A lone URL or site: path fetches the page unless you set --exclude-domains.',
+  ],
+
+  keenableLimitOption: [
+    '结果数上限（1–50），省略时使用配置值，默认 5',
+    'Result limit (1–50). Defaults to the configured limit or 5 if unset.',
+  ],
+  keenableModeOption: [
+    'pro（深入检索）或 realtime（速度优先）。省略时使用配置值，默认 pro',
+    'Choose pro for depth or realtime for speed. Defaults to the configured mode or pro if unset.',
+  ],
+  keenableObjectiveOption: [
+    '排序目标（最多 1000 字符），如“优先官方文档”',
+    'Guide ranking (up to 1,000 characters), e.g. "Prefer official documentation".',
+  ],
+  keenableSiteOption: [
+    '限定域名或路径（含子域名），如 example.org/docs',
+    'Limit results to one domain or path, including subdomains (e.g. example.org/docs).',
+  ],
+  keenableExcludeDomainsOption: [
+    '排除域名（含子域名）或公共后缀（如 .gov），不带路径。用逗号分隔，最多 2000 项，去重后最多 1000 项',
+    'Exclude domains and subdomains or public suffixes like .gov. No paths. Up to 2,000 comma-separated entries, 1,000 distinct after normalization.',
+  ],
+  keenablePublishedAfterOption: [
+    '最早发布时间（含），排除发布日期未知的页面。支持 YYYY-MM-DD（UTC）、ISO 8601 时间戳或相对时间（7d 为最近 7 天）',
+    'Published on or after a UTC date (YYYY-MM-DD), ISO 8601 timestamp, or relative time (7d for the last 7 days). Excludes undated pages.',
+  ],
+  keenablePublishedBeforeOption: [
+    '最晚发布时间（含），格式同 --published-after。只填日期时按 UTC 当天结束计算',
+    'Published on or before this time. Formats match --published-after. Dates cover the full UTC day.',
+  ],
+  keenableAcquiredAfterOption: [
+    '最早收录时间（含），格式同 --published-after',
+    'Indexed on or after this time. Same formats as --published-after.',
+  ],
+  keenableAcquiredBeforeOption: [
+    '最晚收录时间（含），规则同 --published-before',
+    'Indexed on or before this time. Dates include the full UTC day.',
+  ],
+  keenableQueryTimeOption: [
+    '按指定时刻查询索引（7d 为 7 天前）。支持日期（UTC 零点）、ISO 8601 时间戳、相对时间或 Unix 时间（秒或毫秒）',
+    'Search the index as of a date (midnight UTC), ISO 8601 timestamp, Unix time (s or ms), or relative time (7d means 7 days ago).',
+  ],
+  keenableModerationOption: [
+    '过滤不安全的结果，可选 moderate 或 strict，默认关闭。过滤后不补齐，直接读取 URL 时不可用',
+    'Filter unsafe results with moderate or strict. Off by default. Removed results are not replaced. Unavailable for direct URL reads.',
+  ],
+  keenableNoCardsOption: [
+    '排除 Keenable 生成的卡片，其链接一天后失效',
+    'Exclude generated cards whose links expire after one day',
+  ],
+  keenableSnippetLengthOption: [
+    '每条摘要的字符数上限（180–10000），默认 1000',
+    'Maximum characters per snippet (180–10,000), default 1,000',
+  ],
+
+  keenablePromptOption: [
+    '按提示词（1–2000 字符）逐页返回模型回答，省略时返回正文',
+    'Return a model-generated answer per page using this prompt (1–2,000 characters). Omit for page text.',
+  ],
+  keenableMaxCharsOption: [
+    '每页字符数上限，正整数，默认 50000',
+    'Maximum characters per page (positive integer, default 50,000)',
+  ],
+  keenableMaxAgeHoursOption: [
+    '索引副本最长时效（0–720 小时，可用小数）。默认优先用索引，-1 只读索引，0 实时读取，失败时可能返回旧副本',
+    'Maximum age of an indexed copy (0–720 hours, fractions allowed). Prefer the index by default. Use -1 for index only or 0 for a live read. Failed reads may return stale copies.',
+  ],
+  keenableLinksOption: [
+    '每页最多附带 N 条链接及链接文字（1–1000），默认关闭',
+    'Include up to N links per page (1–1,000) with link text. Off by default.',
+  ],
+  keenableImagesOption: [
+    '每页最多附带 N 个图片链接及替代文字（0–25），默认关闭',
+    'Include up to N image URLs per page (0–25) with alt text. Off by default.',
+  ],
+
+  keenableLimit: ['结果数量必须为 1–50 的整数', 'The result limit must be an integer from 1 to 50'],
+  keenableMode: ['搜索模式必须为 pro 或 realtime', 'The search mode must be pro or realtime'],
+  keenableSite: [
+    '站点域名或路径不能包含协议、空白、查询参数或片段',
+    'Enter a domain or path without a scheme, whitespace, query string, or fragment',
+  ],
+  keenableDomains: [
+    '请提供 1–2000 个逗号分隔的非空域名或公共后缀，每项最多 2048 字节',
+    'Provide 1–2,000 nonempty comma-separated domains or public suffixes, up to 2,048 bytes each',
+  ],
+  keenableFilterValue: ['时间参数不能为空或纯空白', 'Time values must not be empty or whitespace'],
+  keenableSnippetLength: [
+    '摘要字符数上限必须为 180–10000 的整数',
+    'The snippet length limit must be an integer from 180 to 10,000',
+  ],
+  keenableObjective: [
+    '排序目标最多 1000 个字符',
+    'The ranking objective must not exceed 1,000 characters',
+  ],
+  keenableModeration: [
+    '安全过滤级别必须为 moderate 或 strict',
+    'The moderation level must be moderate or strict',
+  ],
+  keenableMaxChars: [
+    '每页字符数上限必须为正整数',
+    'The character limit per page must be a positive integer',
+  ],
+  keenablePrompt: [
+    '提示词必须为 1–2000 个字符的非空文本',
+    'The prompt must contain 1–2,000 characters and cannot be blank',
+  ],
+  keenableLinks: [
+    '每页链接数上限必须为 1–1000 的整数',
+    'The link limit per page must be an integer from 1 to 1,000',
+  ],
+  keenableImages: [
+    '每页图片数上限必须为 0–25 的整数',
+    'The image limit per page must be an integer from 0 to 25',
+  ],
+  keenableMaxAgeHours: [
+    '索引副本的时效上限须为 0–720 小时，或用 -1 只读索引',
+    'Use 0 to 720 hours for the maximum age, or -1 to read only the indexed copy',
+  ],
+  keenableUrlCount: ['一次须提供 1–20 个 URL', 'Provide 1–20 URLs per request'],
+  keenableUrlLength: [
+    'Keenable 的每个 URL 最多 8192 个字符',
+    'Each Keenable URL must be at most 8,192 characters long',
+  ],
+
+  keenableEmptyContent: ['Keenable 返回的页面内容为空', 'Keenable returned empty page content'],
+  keenableContentUnavailable: [
+    'Keenable 无法读取目标网页',
+    'Keenable could not retrieve the target page',
+  ],
+  keenableAuth: [
+    'Keenable 认证失败，请检查 API Key',
+    'Keenable authentication failed. Check the API key.',
+  ],
+  keenableAccess: ['无权执行此 Keenable 操作', 'Keenable denied access to this operation'],
+  keenableQuota: [
+    'Keenable 剩余额度或余额不足以完成本次请求',
+    'Insufficient Keenable credits or balance for this request',
+  ],
+  keenableRate: ['Keenable 请求受到限流', 'Keenable rate limited the request'],
+  keenableArgument: ['Keenable 请求参数无效', 'Keenable rejected the request parameters'],
+  keenablePrivateUrl: [
+    'Keenable 无法读取私有或内网地址，请提供公网 URL',
+    'Keenable cannot read private or internal addresses. Use a public URL.',
+  ],
+  keenableUpstream: ['Keenable 服务返回错误', 'The Keenable service returned an error'],
+  keenableNetwork: ['无法连接 Keenable 服务', 'Unable to connect to the Keenable service'],
+  keenableInvalidResponse: [
+    'Keenable 响应包含无效数据',
+    'The Keenable response contains invalid data',
+  ],
+  keenableInvalidResults: [
+    'Keenable 响应缺少有效的 results 数组',
+    'The Keenable response does not contain a valid results array',
+  ],
+  keenableResultCount: [
+    'Keenable 返回的结果数与请求的 URL 数不符',
+    'The Keenable result count does not match the number of requested URLs',
+  ],
+  keenableMissingResult: ['该 URL 缺少读取结果', 'No result was returned for this URL'],
+  keenableStatusMismatch: [
+    'Keenable 的批次状态与逐页结果不符',
+    'The Keenable batch status does not match the individual page results',
+  ],
+
+  keenableTotalChars: ['完整字符数', 'Total characters'],
+  keenableTruncatedWarning: [
+    '返回内容已按字符上限截断',
+    'The returned content was truncated to the character limit',
+  ],
+  keenableStaleWarning: [
+    '实时抓取失败，返回了较旧的索引副本',
+    'Returned an older indexed copy because the fresh read failed',
+  ],
 
   // Tavily
   tavilyCommand: [
@@ -1567,8 +1758,6 @@ const messages = {
   tinyfishCitationsLabel: ['被引次数', 'Citations'],
   tinyfishLanguageLabel: ['语言', 'Language'],
   tinyfishThumbnailLabel: ['缩略图', 'Thumbnail'],
-  tinyfishLinksLabel: ['页面链接', 'Page links'],
-  tinyfishImagesLabel: ['图片链接', 'Image links'],
   tinyfishMissingLabel: ['未返回附带内容', 'Missing supplementary content'],
   tinyfishIframesLabel: ['iframe 链接', 'Iframe links'],
   tinyfishUnmatchedSelectorsLabel: ['未匹配的选择器', 'Unmatched selectors'],

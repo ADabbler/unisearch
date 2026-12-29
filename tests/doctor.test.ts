@@ -52,31 +52,24 @@ test('Bare doctor reports every service and diagnoses ready anonymous and authen
     data.data.services.map((service: { provider: string }) => service.provider),
     providers,
   );
-  assert.deepEqual(
-    Object.fromEntries(
-      data.data.services.map((service: { provider: string; state: string }) => [
-        service.provider,
-        service.state,
-      ]),
-    ),
-    {
-      model: 'passed',
-      exa: 'missing',
-      tavily: 'invalid',
-      firecrawl: 'disabled',
-      ctx7: 'passed',
-      jina: 'passed',
-      zhipu: 'disabled',
-      'zhipu-mcp': 'disabled',
-      anysearch: 'passed',
-      tinyfish: 'disabled',
-      deepseek: 'disabled',
-      sciverse: 'disabled',
-    },
+  const services = Object.fromEntries(
+    data.data.services.map((service: { provider: string }) => [service.provider, service]),
   );
-  assert.equal(data.data.services[0].model, 'fixture-model');
-  assert.equal(data.data.services[1].error.code, 'MISSING_CONFIG');
-  assert.equal(data.data.services[2].error.code, 'INVALID_CONFIG');
+  assert.partialDeepStrictEqual(services, {
+    model: { state: 'passed', model: 'fixture-model' },
+    exa: { state: 'missing', error: { code: 'MISSING_CONFIG' } },
+    keenable: { state: 'disabled' },
+    tavily: { state: 'invalid', error: { code: 'INVALID_CONFIG' } },
+    firecrawl: { state: 'disabled' },
+    ctx7: { state: 'passed' },
+    jina: { state: 'passed' },
+    zhipu: { state: 'disabled' },
+    'zhipu-mcp': { state: 'disabled' },
+    anysearch: { state: 'passed' },
+    tinyfish: { state: 'disabled' },
+    deepseek: { state: 'disabled' },
+    sciverse: { state: 'disabled' },
+  });
   assert.equal(f.calls.length, 4);
   assert.deepEqual(
     data.meta.services.map((service: { provider: string }) => service.provider),
@@ -272,6 +265,7 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
   const bodies: Record<string, unknown> = {
     model: { data: [{ id: 'fixture-model' }] },
     exa: { results: [] },
+    keenable: { user_id: 'user-1', org_id: 'org-1' },
     ctx7: { results: [], searchFilterApplied: false },
     anysearch: envelope({ domains: [] }),
     tavily: { key: { usage: 0, limit: null }, account: {} },
@@ -303,6 +297,7 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
   const paths: Record<string, string> = {
     model: '/model/models',
     exa: '/exa/search',
+    keenable: '/keenable/v1/auth/user',
     ctx7: '/ctx7/v2/libs/search',
     anysearch: '/anysearch/v1/sub-domains',
     tavily: '/tavily/usage',
@@ -333,9 +328,10 @@ test('Each doctor check uses its fixed endpoint, method, auth and minimum input 
     const call = f.calls.at(-1)!;
     assert.equal(call.path, paths[provider]);
     assert.equal(call.method, ['exa', 'jina', 'zhipu'].includes(provider) ? 'POST' : 'GET');
+    const usesApiKeyHeader = ['exa', 'keenable', 'tinyfish'].includes(provider);
     assert.equal(
-      call.headers[['exa', 'tinyfish'].includes(provider) ? 'x-api-key' : 'authorization'],
-      ['exa', 'tinyfish'].includes(provider) ? 'fixture-doctor-key' : 'Bearer fixture-doctor-key',
+      call.headers[usesApiKeyHeader ? 'x-api-key' : 'authorization'],
+      usesApiKeyHeader ? 'fixture-doctor-key' : 'Bearer fixture-doctor-key',
       provider,
     );
     assert.deepEqual(result.json().data, {
@@ -398,11 +394,11 @@ test('Model listing ignores generation settings and never falls back; malformed 
   assert.ok(f.calls.every((call) => call.method === 'GET' && call.path === '/model/models'));
 });
 
-test('Doctor reports quota exhaustion and validates metadata without verbose output', async (t) => {
+test('Doctor reports credential and quota errors and validates service metadata', async (t) => {
   const f = await fixture(t);
   const key = { usage: 0, limit: null };
   const exhaustedPlan = { plan_usage: 2, plan_limit: 2 };
-  const credentials = (provider: 'tavily' | 'firecrawl') => ({
+  const credentials = (provider: 'keenable' | 'tavily' | 'firecrawl') => ({
     [`UNISEARCH_${provider.toUpperCase()}_API_KEY`]: 'fixture-key',
     [`UNISEARCH_${provider.toUpperCase()}_BASE_URL`]: f.base,
   });
@@ -412,7 +408,17 @@ test('Doctor reports quota exhaustion and validates metadata without verbose out
   assert.deepEqual(ready.json().data, { provider: 'tavily' });
   assert.equal(ready.json().meta.check.quota.key.limit, null);
 
+  const message = 'The API key has been revoked.';
+  f.reply({ type: 'permission_error', error: 'Forbidden', message }, 403);
+  const revoked = await f.run(['doctor', 'keenable', '--json'], credentials('keenable'));
+  assert.equal(revoked.exit, 3);
+  assert.partialDeepStrictEqual(revoked.json().error, {
+    code: 'ACCESS_DENIED',
+    details: { upstream_message: message },
+  });
+
   for (const [provider, body, code] of [
+    ['keenable', { user_id: 'user-1' }, 'INVALID_RESPONSE'],
     ['tavily', { key: { usage: 10, limit: 10 }, account: {} }, 'QUOTA_EXCEEDED'],
     ['tavily', { key, account: { ...exhaustedPlan, paygo_limit: null } }, 'QUOTA_EXCEEDED'],
     [

@@ -1,4 +1,4 @@
-import { isObject } from './config/fields.js';
+import { isObject, token } from './config/fields.js';
 import { AppError, failure } from './errors.js';
 import type { AttemptContext, AttemptResult } from './execution.js';
 import type { Language } from './i18n/messages.js';
@@ -8,9 +8,10 @@ import { httpError as modelError } from './providers/model.js';
 import { httpError as tavilyError } from './providers/tavily.js';
 import { classify as firecrawlError } from './providers/firecrawl.js';
 import { httpError as deepseekError } from './providers/deepseek.js';
+import { httpError as keenableError } from './providers/keenable.js';
 import { redactDiagnostics, transportError } from './providers/transport.js';
 
-export type MetadataProvider = 'model' | 'tavily' | 'firecrawl' | 'deepseek';
+export type MetadataProvider = 'model' | 'tavily' | 'firecrawl' | 'deepseek' | 'keenable';
 export interface MetadataRequest {
   provider: MetadataProvider;
   url: string;
@@ -49,6 +50,11 @@ export function parseMetadata(request: MetadataRequest, value: unknown): JsonObj
         provider,
         model: request.model!,
       });
+    return;
+  }
+  if (provider === 'keenable') {
+    if (!token(body.user_id)) return invalid(provider, 'user_id');
+    if (!token(body.org_id)) return invalid(provider, 'org_id');
     return;
   }
   if (provider === 'deepseek') {
@@ -153,7 +159,10 @@ export async function requestMetadata(
   try {
     const response = await transport(request.url, {
       method: 'GET',
-      headers: { Authorization: `Bearer ${request.apiKey}`, Accept: 'application/json' },
+      headers:
+        provider === 'keenable'
+          ? { 'X-API-Key': request.apiKey, Accept: 'application/json' }
+          : { Authorization: `Bearer ${request.apiKey}`, Accept: 'application/json' },
       redirect: 'manual',
       signal: context.signal,
     });
@@ -183,6 +192,9 @@ export async function requestMetadata(
       } else if (provider === 'deepseek') {
         error = isObject(body) && isObject(body.error) ? body.error : undefined;
         mapped = deepseekError(response.status);
+      } else if (provider === 'keenable') {
+        error = isObject(body) ? body : undefined;
+        mapped = keenableError(response.status, error);
       } else {
         error = isObject(body) ? body : undefined;
         mapped = firecrawlError(
@@ -203,7 +215,7 @@ export async function requestMetadata(
         const value = error?.[field];
         if (value === undefined || value === null || value === '') continue;
         if (typeof value !== 'string') invalidBody = true;
-        else details[key] = safe(value);
+        else details[key] ??= safe(value);
       }
       if (!error || invalidBody) details.reason = 'error_body_invalid';
       if (mapped.code === 'TIMEOUT') details.timeout_scope = 'request';

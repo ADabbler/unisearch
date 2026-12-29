@@ -19,6 +19,7 @@
   - [Tool configuration](#tool-configuration)
 - [Service settings](#service-settings)
   - [Exa](#exa)
+  - [Keenable](#keenable)
   - [Tavily](#tavily)
   - [Firecrawl](#firecrawl)
   - [Context7](#context7)
@@ -120,9 +121,9 @@ Use `--timeout SECONDS` to override the time limit for one call. `--no-fallback`
 
 ### Unified search
 
-| Field              | Type and values                                                                                                                        | Default     | Environment variable |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------- |
-| `search.providers` | Nonempty array of source IDs: `model`, `exa`, `tavily`, `firecrawl`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, `deepseek` | `["model"]` | —                    |
+| Field              | Type and values                                                                                                                                    | Default     | Environment variable |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------- |
+| `search.providers` | Nonempty array of source IDs: `model`, `exa`, `keenable`, `tavily`, `firecrawl`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, `deepseek` | `["model"]` | —                    |
 
 `unisearch search` uses this list when automatic selection is off. For one call, `--sources IDS` takes precedence over both the configured list and automatic selection; separate multiple IDs with commas.
 
@@ -168,10 +169,10 @@ The command can select fewer than `search.routing.max_sources`. Under automatic 
 
 ### Unified fetch and map
 
-| Field             | Type and values                                    | Default                                                                                                 | Environment variable |
-| ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------- |
-| `fetch.providers` | Ordered service ID array; values listed in Default | `firecrawl` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —                    |
-| `map.providers`   | Ordered service ID array; values listed in Default | `tavily` → `firecrawl`                                                                                  | —                    |
+| Field             | Type and values                                    | Default                                                                                                              | Environment variable |
+| ----------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `fetch.providers` | Ordered service ID array; values listed in Default | `firecrawl` → `keenable` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —                    |
+| `map.providers`   | Ordered service ID array; values listed in Default | `tavily` → `firecrawl`                                                                                               | —                    |
 
 The list order is the order in which services are tried. Service IDs must be unique; an empty list `[]` makes the command fail. Provider-specific commands are unaffected by these lists.
 
@@ -183,7 +184,7 @@ Unified commands reuse each service's settings. `map --limit` overrides the limi
 | ------------------------ | ----------------------------------------------- | ------- | -------------------- |
 | `providers.<id>.enabled` | `true` enables the service; `false` disables it | `true`  | —                    |
 
-`<id>` is `model`, `exa`, `tavily`, `firecrawl`, `ctx7`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, `deepseek`, or `sciverse`.
+`<id>` is `model`, `exa`, `keenable`, `tavily`, `firecrawl`, `ctx7`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, `deepseek`, or `sciverse`.
 
 For example, disable Exa:
 
@@ -256,6 +257,15 @@ Setup's xAI shortcut fills in the URL, Responses protocol, and `web_search` and 
 | `providers.exa.base_url`           | Connection URL                                                       | `https://api.exa.ai` | `UNISEARCH_EXA_BASE_URL` |
 | `providers.exa.search.limit`       | Integer `1–100`, search result limit                                 | `5`                  | —                        |
 | `providers.exa.search.search_type` | Search mode. Options include `auto`, `lite`, `deep`, and `deep-lite` | `auto`               | —                        |
+
+### Keenable
+
+| Field                             | Type and values                        | Default                   | Environment variable          |
+| --------------------------------- | -------------------------------------- | ------------------------- | ----------------------------- |
+| `providers.keenable.api_key`      | API key, required for search and fetch | None                      | `UNISEARCH_KEENABLE_API_KEY`  |
+| `providers.keenable.base_url`     | Connection URL                         | `https://api.keenable.ai` | `UNISEARCH_KEENABLE_BASE_URL` |
+| `providers.keenable.search.limit` | Integer `1–50`, search result limit    | `5`                       | —                             |
+| `providers.keenable.search.mode`  | Search mode: `pro` or `realtime`       | `pro`                     | —                             |
 
 ### Tavily
 

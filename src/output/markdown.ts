@@ -18,6 +18,11 @@ export function link(url: string, title?: string): string {
   return `[${inline(title)}](${/[()]/.test(target) ? `<${destination}>` : destination})`;
 }
 
+export function linkListItem(url: string, label?: string | null): string {
+  if (/^https?:\/\//i.test(url)) return `- ${link(url, label ?? undefined)}`;
+  return `- ${label ? inline(label) + ' ' : ''}${inlineCode(url)}`;
+}
+
 function backticks(value: string, mode: 'inline' | 'block'): string {
   const pattern = mode === 'block' ? /^ {0,3}(`{3,})[ \t]*$/gm : /(`+)/g;
   let length = mode === 'block' ? 3 : 1;

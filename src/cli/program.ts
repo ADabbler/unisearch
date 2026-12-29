@@ -1301,11 +1301,13 @@ export function createCli(version: string, options: CliOptions = {}) {
   const keenableGroup = program.command('keenable').description(text('en', 'keenableCommand'));
   const keenableSearch = keenableGroup
     .command('search')
-    .description(text('en', 'webSearch'))
-    .argument('<QUERY>', text('en', 'queryArgument'));
+    .summary(text('en', 'webSearch'))
+    .description(text('en', 'keenableSearchDescription'))
+    .argument('<QUERY>', text('en', 'keenableQueryArgument'));
   for (const [flags, key] of [
     ['--limit <N>', 'keenableLimitOption'],
     ['--mode <MODE>', 'keenableModeOption'],
+    ['--objective <TEXT>', 'keenableObjectiveOption'],
     ['--site <SITE>', 'keenableSiteOption'],
     ['--exclude-domains <DOMAINS>', 'keenableExcludeDomainsOption'],
     ['--published-after <DATE>', 'keenablePublishedAfterOption'],
@@ -1313,19 +1315,17 @@ export function createCli(version: string, options: CliOptions = {}) {
     ['--acquired-after <DATE>', 'keenableAcquiredAfterOption'],
     ['--acquired-before <DATE>', 'keenableAcquiredBeforeOption'],
     ['--query-time <TIME>', 'keenableQueryTimeOption'],
-    ['--snippet-max-length <N>', 'keenableSnippetLengthOption'],
-    ['--objective <TEXT>', 'keenableObjectiveOption'],
-    ['--disable-cards', 'keenableDisableCardsOption'],
     ['--moderation <LEVEL>', 'keenableModerationOption'],
+    ['--no-cards', 'keenableNoCardsOption'],
+    ['--snippet-max-length <N>', 'keenableSnippetLengthOption'],
   ] as const)
     addScalarOption(keenableSearch, new Option(flags, text('en', key)));
   keenableSearch.action(async (query: string, options: keenable.SearchOptions) => {
-    const loaded = getDocument();
     const ui = language();
     const request = keenable.prepareSearch(
       query,
       { ...options, timeout: active.opts().timeout },
-      loaded.values,
+      getDocument().values,
       config.env,
       ui,
     );
@@ -1343,9 +1343,11 @@ export function createCli(version: string, options: CliOptions = {}) {
     .description(text('en', 'keenableFetch'))
     .argument('<URL...>', text('en', 'pageUrlArgument'));
   for (const [flags, key] of [
-    ['--max-chars <N>', 'keenableMaxCharsOption'],
     ['--prompt <TEXT>', 'keenablePromptOption'],
+    ['--max-chars <N>', 'keenableMaxCharsOption'],
     ['--max-age-hours <N>', 'keenableMaxAgeHoursOption'],
+    ['--links <N>', 'keenableLinksOption'],
+    ['--images <N>', 'keenableImagesOption'],
   ] as const)
     addScalarOption(keenableFetchCommand, new Option(flags, text('en', key)));
   keenableFetchCommand.action(async (urls: string[], options: keenable.FetchOptions) => {
@@ -1362,7 +1364,7 @@ export function createCli(version: string, options: CliOptions = {}) {
       request,
       keenable.keenableRequestLimit,
       (context) => keenable.requestFetch(request, context, ui),
-      keenableOutput.renderFetch,
+      renderRetrieval,
     );
   });
 

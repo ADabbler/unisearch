@@ -169,10 +169,10 @@ The command can select fewer than `search.routing.max_sources`. Under automatic 
 
 ### Unified fetch and map
 
-| Field             | Type and values                                                    | Default                                                                                                 | Environment variable |
-| ----------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | -------------------- |
-| `fetch.providers` | Ordered service ID array; values listed in Default plus `keenable` | `firecrawl` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —                    |
-| `map.providers`   | Ordered service ID array; values listed in Default                 | `tavily` → `firecrawl`                                                                                  | —                    |
+| Field             | Type and values                                    | Default                                                                                                              | Environment variable |
+| ----------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `fetch.providers` | Ordered service ID array; values listed in Default | `firecrawl` → `keenable` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —                    |
+| `map.providers`   | Ordered service ID array; values listed in Default | `tavily` → `firecrawl`                                                                                               | —                    |
 
 The list order is the order in which services are tried. Service IDs must be unique; an empty list `[]` makes the command fail. Provider-specific commands are unaffected by these lists.
 
@@ -260,13 +260,12 @@ Setup's xAI shortcut fills in the URL, Responses protocol, and `web_search` and 
 
 ### Keenable
 
-| Field                                          | Type and values                                            | Default                   | Environment variable          |
-| ---------------------------------------------- | ---------------------------------------------------------- | ------------------------- | ----------------------------- |
-| `providers.keenable.api_key`                   | API key, required for search and fetch                     | None                      | `UNISEARCH_KEENABLE_API_KEY`  |
-| `providers.keenable.base_url`                  | Connection URL                                             | `https://api.keenable.ai` | `UNISEARCH_KEENABLE_BASE_URL` |
-| `providers.keenable.search.limit`              | Integer `1–50`, search result limit                        | `5`                       | —                             |
-| `providers.keenable.search.snippet_max_length` | Integer `180–10000`, maximum snippet characters per result | `1000`                    | —                             |
-| `providers.keenable.search.mode`               | Search mode: `pro` or `realtime`                           | `pro`                     | —                             |
+| Field                             | Type and values                        | Default                   | Environment variable          |
+| --------------------------------- | -------------------------------------- | ------------------------- | ----------------------------- |
+| `providers.keenable.api_key`      | API key, required for search and fetch | None                      | `UNISEARCH_KEENABLE_API_KEY`  |
+| `providers.keenable.base_url`     | Connection URL                         | `https://api.keenable.ai` | `UNISEARCH_KEENABLE_BASE_URL` |
+| `providers.keenable.search.limit` | Integer `1–50`, search result limit    | `5`                       | —                             |
+| `providers.keenable.search.mode`  | Search mode: `pro` or `realtime`       | `pro`                     | —                             |
 
 ### Tavily
 

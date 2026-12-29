@@ -8,6 +8,7 @@ import {
   inlineCode,
   jsonBlock,
   link,
+  linkListItem,
   pageBody,
   proseField,
   rankedResults,
@@ -79,9 +80,9 @@ export function renderFetch(data: FetchData, language: Language): string {
       );
     if (page.missing_content) {
       const missing = page.missing_content.map((key) => {
-        if (key === 'links') return text(language, 'tinyfishLinksLabel');
+        if (key === 'links') return text(language, 'pageLinksLabel');
         if (key === 'iframe_links') return text(language, 'tinyfishIframesLabel');
-        return text(language, 'tinyfishImagesLabel');
+        return text(language, 'imageLinksLabel');
       });
       parts.push(
         `${text(language, 'tinyfishMissingLabel')}${sep}${missing.join(language === 'zh' ? '、' : ', ')}`,
@@ -93,21 +94,13 @@ export function renderFetch(data: FetchData, language: Language): string {
       parts.push(`${text(language, 'tinyfishModifiedLabel')}${sep}${inline(page.last_modified)}`);
     if (page.text) parts.push(pageBody(language, page.text, page.description, single));
     for (const [key, heading] of [
-      ['links', 'tinyfishLinksLabel'],
-      ['image_links', 'tinyfishImagesLabel'],
+      ['links', 'pageLinksLabel'],
+      ['image_links', 'imageLinksLabel'],
       ['iframe_links', 'tinyfishIframesLabel'],
     ] as const) {
       const urls = page[key];
       if (!urls?.length) continue;
-      parts.push(
-        blockField(
-          language,
-          heading,
-          urls
-            .map((url) => `- ${/^https?:\/\//i.test(url) ? link(url) : inlineCode(url)}`)
-            .join('\n'),
-        ),
-      );
+      parts.push(blockField(language, heading, urls.map((url) => linkListItem(url)).join('\n')));
     }
     if (page.page_metadata)
       parts.push(blockField(language, 'pageMetadataLabel', jsonBlock(page.page_metadata)));

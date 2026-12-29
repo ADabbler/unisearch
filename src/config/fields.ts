@@ -158,14 +158,6 @@ export const fields: readonly Field[] = [
     invalidMessage: 'keenableLimit',
   },
   {
-    path: 'providers.keenable.search.snippet_max_length',
-    kind: 'integer',
-    minimum: 180,
-    maximum: 10000,
-    default: 1000,
-    invalidMessage: 'keenableSnippetLength',
-  },
-  {
     path: 'providers.keenable.search.mode',
     kind: 'token',
     choices: ['pro', 'realtime'],
@@ -376,6 +368,7 @@ export const fields: readonly Field[] = [
     kind: 'providers',
     default: [
       'firecrawl',
+      'keenable',
       'exa',
       'tavily',
       'jina',

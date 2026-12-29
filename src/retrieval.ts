@@ -18,7 +18,7 @@ import type { Page as JinaPage } from './providers/jina-response.js';
 import * as anysearch from './providers/anysearch.js';
 import * as tinyfish from './providers/tinyfish.js';
 import * as deepseek from './providers/deepseek.js';
-import type { Page as TinyfishPage } from './providers/tinyfish-response.js';
+import type { FetchData as TinyfishFetchData } from './providers/tinyfish-response.js';
 import type { MapLink, ScrapeData } from './providers/firecrawl-response.js';
 import { validPageUrl } from './providers/firecrawl-response.js';
 import { configuredSecrets, redactDiagnostics } from './providers/transport.js';
@@ -46,20 +46,9 @@ type Page = Pick<
     JinaPage,
     'text' | 'description' | 'published_date' | 'num_pages' | 'metadata' | 'external' | 'warnings'
   > &
-  Pick<
-    TinyfishPage,
-    | 'language'
-    | 'links'
-    | 'image_links'
-    | 'page_metadata'
-    | 'unmatched_selectors'
-    | 'missing_content'
-    | 'etag'
-    | 'last_modified'
-    | 'not_modified'
-  > & { author?: string };
+  Pick<keenable.FetchPage, 'author' | 'links' | 'images'>;
 export type FetchData = {
-  provider: Provider;
+  provider: Exclude<Provider, 'tinyfish'>;
   results: Page[];
   content_sources?: exa.ContentSource[];
   warnings?: string[];
@@ -68,7 +57,7 @@ export type FetchData = {
   metadata?: JsonObject;
 };
 export type MapData = { provider: Provider; links: MapLink[]; warnings?: string[] };
-export type RetrievalData = FetchData | MapData;
+export type RetrievalData = FetchData | TinyfishFetchData | MapData;
 export interface RetrievalOptions {
   timeout?: number;
   limit?: string;
@@ -203,12 +192,7 @@ export function prepareRetrieval(
         candidates.push({
           provider,
           requestLimit: keenable.keenableRequestLimit,
-          run: async (context, ui, transport) =>
-            mapAttempt(await keenable.requestFetch(request, context, ui, transport), (data) => ({
-              provider: 'keenable',
-              results: data.results,
-              ...(data.warnings ? { warnings: data.warnings } : {}),
-            })),
+          run: (context, ui, transport) => keenable.requestFetch(request, context, ui, transport),
         });
       } else if (provider === 'tinyfish') {
         const request = tinyfish.prepareFetch([url], { timeout }, values, env, language);

@@ -169,10 +169,10 @@ unisearch config set search.routing.enabled true
 
 ### 统一 fetch 与 map
 
-| 字段              | 类型与取值                                              | 默认值                                                                                                  | 环境变量 |
-| ----------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------- |
-| `fetch.providers` | 有序服务 ID 数组，取值见“默认值”一栏，另支持 `keenable` | `firecrawl` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —        |
-| `map.providers`   | 有序服务 ID 数组，取值见“默认值”一栏                    | `tavily` → `firecrawl`                                                                                  | —        |
+| 字段              | 类型与取值                           | 默认值                                                                                                               | 环境变量 |
+| ----------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------- |
+| `fetch.providers` | 有序服务 ID 数组，取值见“默认值”一栏 | `firecrawl` → `keenable` → `exa` → `tavily` → `jina` → `zhipu` → `zhipu-mcp` → `tinyfish` → `anysearch` → `deepseek` | —        |
+| `map.providers`   | 有序服务 ID 数组，取值见“默认值”一栏 | `tavily` → `firecrawl`                                                                                               | —        |
 
 列表顺序即尝试顺序。列表中的 ID 不能重复，空列表 `[]` 会导致对应命令报错；服务专用命令不受列表影响。
 
@@ -260,13 +260,12 @@ setup 的 xAI 快捷项会自动填写地址、Responses 协议及 `web_search`�
 
 ### Keenable
 
-| 字段                                           | 类型与取值                               | 默认值                    | 环境变量                      |
-| ---------------------------------------------- | ---------------------------------------- | ------------------------- | ----------------------------- |
-| `providers.keenable.api_key`                   | API Key，搜索和 fetch 必需               | 无                        | `UNISEARCH_KEENABLE_API_KEY`  |
-| `providers.keenable.base_url`                  | 连接地址                                 | `https://api.keenable.ai` | `UNISEARCH_KEENABLE_BASE_URL` |
-| `providers.keenable.search.limit`              | 整数 `1–50`，搜索结果数量上限            | `5`                       | —                             |
-| `providers.keenable.search.snippet_max_length` | 整数 `180–10000`，每条结果摘要最大字符数 | `1000`                    | —                             |
-| `providers.keenable.search.mode`               | 搜索模式：`pro` 或 `realtime`            | `pro`                     | —                             |
+| 字段                              | 类型与取值                    | 默认值                    | 环境变量                      |
+| --------------------------------- | ----------------------------- | ------------------------- | ----------------------------- |
+| `providers.keenable.api_key`      | API Key，搜索和 fetch 必需    | 无                        | `UNISEARCH_KEENABLE_API_KEY`  |
+| `providers.keenable.base_url`     | 连接地址                      | `https://api.keenable.ai` | `UNISEARCH_KEENABLE_BASE_URL` |
+| `providers.keenable.search.limit` | 整数 `1–50`，搜索结果数量上限 | `5`                       | —                             |
+| `providers.keenable.search.mode`  | 搜索模式：`pro` 或 `realtime` | `pro`                     | —                             |
 
 ### Tavily
 

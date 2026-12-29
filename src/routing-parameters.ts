@@ -2,7 +2,6 @@ import { fieldAt } from './config/fields.js';
 import { resolveField } from './config/resolve.js';
 import type { Language } from './i18n/messages.js';
 import { prepareSearch as prepareExa } from './providers/exa.js';
-import { prepareSearch as prepareKeenable } from './providers/keenable.js';
 import { prepareSearch as prepareFirecrawl } from './providers/firecrawl.js';
 import { prepareSearch as prepareJina } from './providers/jina.js';
 import { prepareTavilySearch } from './providers/tavily.js';
@@ -74,24 +73,6 @@ export function prepareParameters(
             env,
             language,
           ),
-        }),
-      };
-    case 'keenable':
-      return {
-        provider,
-        current: { mode: request.body.mode },
-        questions: {
-          mode: {
-            purpose: 'search mode',
-            criteria: {
-              pro: 'Deeper retrieval and best ranking for general or complex research queries.',
-              realtime: 'Fastest response for latency-sensitive lookups of current information.',
-            },
-          },
-        },
-        prepare: (choices) => ({
-          provider,
-          request: prepareKeenable(query, { timeout, mode: choices.mode }, values, env, language),
         }),
       };
     case 'tavily':

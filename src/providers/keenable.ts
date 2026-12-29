@@ -4,10 +4,10 @@ import type { OperationDefinition } from '../config/status.js';
 import type { ResolvedField } from '../config/resolve.js';
 import { AppError, failure, httpFailure } from '../errors.js';
 import type { AttemptContext, AttemptResult } from '../execution.js';
-import { text } from '../i18n/messages.js';
+import { colon, text } from '../i18n/messages.js';
 import type { Language, MessageKey } from '../i18n/messages.js';
 import { success } from '../result.js';
-import type { JsonObject, JsonValue, Outcome } from '../result.js';
+import type { JsonObject, Outcome } from '../result.js';
 import { validPageUrl } from './firecrawl-response.js';
 import { configuredSecrets, redactDiagnostics, transportError } from './transport.js';
 
@@ -21,7 +21,6 @@ export const keenableSearch: OperationDefinition = {
     'providers.keenable.base_url',
     'providers.keenable.search.limit',
     'providers.keenable.search.mode',
-    'providers.keenable.search.snippet_max_length',
     'execution.timeout_seconds',
     'execution.retries',
   ],
@@ -50,19 +49,22 @@ export interface SearchOptions {
   queryTime?: string;
   snippetMaxLength?: string;
   objective?: string;
-  disableCards?: boolean;
+  cards?: boolean;
   moderation?: string;
   timeout?: number;
 }
 export interface FetchOptions {
   maxChars?: string;
   prompt?: string;
+  links?: string;
+  images?: string;
   maxAgeHours?: string;
   timeout?: number;
 }
 export interface SearchRequest {
   url: string;
   apiKey: string;
+  readsPage: boolean;
   body: JsonObject;
   timeout: number;
   retries: number;
@@ -92,6 +94,8 @@ export type FetchPage = JsonObject & {
   published_date?: string;
   author?: string;
   text: string;
+  links?: { url: string; text: string | null }[];
+  images?: { url: string; alt: string | null }[];
   truncated?: boolean;
   total_chars?: number;
   stale?: boolean;
@@ -107,26 +111,10 @@ function invalid(key: MessageKey, option: string): never {
 }
 
 function excludeDomainList(input: string): string[] {
-  const list = input.split(',');
-  if (list.length > 1000) invalid('keenableDomains', '--exclude-domains');
-  for (const item of list) {
-    const host = item.startsWith('.') ? item.slice(1) : item;
-    if (!host || /[\s:@/?#*\\]/u.test(host) || host.endsWith('.'))
-      invalid('keenableDomains', '--exclude-domains');
-    try {
-      if (!new URL(`https://${host}`).hostname) invalid('keenableDomains', '--exclude-domains');
-    } catch {
-      invalid('keenableDomains', '--exclude-domains');
-    }
-  }
+  const list = input.split(',').map((item) => item.trim());
+  if (list.length > 2000 || list.some((item) => !item || Buffer.byteLength(item) > 2048))
+    invalid('keenableDomains', '--exclude-domains');
   return list;
-}
-
-function optionalText(value: string | undefined, option: string): string | undefined {
-  if (value === undefined) return undefined;
-  const trimmed = value.trim();
-  if (!trimmed) invalid('keenableFilterValue', option);
-  return trimmed;
 }
 
 function integerOption(
@@ -148,6 +136,32 @@ function integerOption(
   }
 }
 
+function connection(
+  definition: OperationDefinition,
+  timeout: number | undefined,
+  values: Record<string, unknown>,
+  env: NodeJS.ProcessEnv,
+  language: Language,
+  overrides: Record<string, ResolvedField> = {},
+) {
+  if (timeout !== undefined) {
+    const field = fieldAt('execution.timeout_seconds');
+    overrides[field.path] = { field, value: timeout, source: 'cli', problems: [] };
+  }
+  const settings = operationConfig(values, env, language, definition, overrides);
+  const base = settings['providers.keenable.base_url'].value as string;
+  return {
+    settings,
+    request: {
+      url: `${base.replace(/\/+$/, '')}/v1/${definition.operation}`,
+      apiKey: settings['providers.keenable.api_key'].value as string,
+      secrets: configuredSecrets(values, env),
+      timeout: settings['execution.timeout_seconds'].value as number,
+      retries: settings['execution.retries'].value as number,
+    },
+  };
+}
+
 export function prepareSearch(
   query: string,
   options: SearchOptions,
@@ -155,40 +169,34 @@ export function prepareSearch(
   env: NodeJS.ProcessEnv,
   language: Language,
 ): SearchRequest {
-  if (!query.trim()) throw new AppError('INVALID_ARGUMENT', 'emptyQuery');
+  const term = query.trim();
+  if (!term) throw new AppError('INVALID_ARGUMENT', 'emptyQuery');
   const overrides: Record<string, ResolvedField> = {};
   for (const [path, input, option] of [
     ['providers.keenable.search.limit', options.limit, '--limit'],
     ['providers.keenable.search.mode', options.mode, '--mode'],
-    [
-      'providers.keenable.search.snippet_max_length',
-      options.snippetMaxLength,
-      '--snippet-max-length',
-    ],
   ] as const) {
     if (input === undefined) continue;
     const field = fieldAt(path);
-    let value: JsonValue;
     try {
-      value = parseInput(field, input);
+      const value = parseInput(field, input);
+      overrides[path] = { field, value, source: 'cli', problems: [] };
     } catch (error) {
-      if (error instanceof AppError) throw new AppError('INVALID_ARGUMENT', error.key, { option });
+      if (error instanceof AppError) invalid(error.key, option);
       throw error;
     }
-    overrides[path] = { field, value, source: 'cli', problems: [] };
   }
-  if (options.timeout !== undefined)
-    overrides['execution.timeout_seconds'] = {
-      field: fieldAt('execution.timeout_seconds'),
-      value: options.timeout,
-      source: 'cli',
-      problems: [],
-    };
+  const snippetMaxLength = integerOption(
+    options.snippetMaxLength,
+    '--snippet-max-length',
+    180,
+    10000,
+    'keenableSnippetLength',
+  );
   const filters: JsonObject = {};
   if (options.site !== undefined) {
     const site = options.site.trim();
-    if (!site || /\s/u.test(site) || /[?#]/u.test(site) || site.includes('://'))
-      invalid('keenableSite', '--site');
+    if (!site || /[\s?#]/u.test(site) || site.includes('://')) invalid('keenableSite', '--site');
     filters.site = site;
   }
   if (options.excludeDomains !== undefined)
@@ -200,32 +208,40 @@ export function prepareSearch(
     [options.acquiredBefore, 'acquired_before', '--acquired-before'],
     [options.queryTime, 'query_time', '--query-time'],
   ] as const) {
-    const value = optionalText(input, option);
-    if (value !== undefined) filters[key] = value;
+    if (input === undefined) continue;
+    const value = input.trim();
+    if (!value) invalid('keenableFilterValue', option);
+    filters[key] = value;
   }
   if (options.objective !== undefined) {
     const objective = options.objective.trim();
     if ([...objective].length > 1000) invalid('keenableObjective', '--objective');
     if (objective) filters.objective = objective;
   }
-  if (options.disableCards) filters.disable_cards = true;
+  if (options.cards === false) filters.disable_cards = true;
   if (options.moderation !== undefined) {
     if (options.moderation !== 'moderate' && options.moderation !== 'strict')
       invalid('keenableModeration', '--moderation');
     filters.moderation = options.moderation;
   }
-  const settings = operationConfig(values, env, language, keenableSearch, overrides);
+  const { settings, request } = connection(
+    keenableSearch,
+    options.timeout,
+    values,
+    env,
+    language,
+    overrides,
+  );
   return {
-    url: `${(settings['providers.keenable.base_url'].value as string).replace(/\/+$/, '')}/v1/search`,
-    apiKey: settings['providers.keenable.api_key'].value as string,
-    secrets: configuredSecrets(values, env),
-    timeout: settings['execution.timeout_seconds'].value as number,
-    retries: settings['execution.retries'].value as number,
+    ...request,
+    // Keenable bills a lone URL or site path as a fetch unless domain exclusions force search.
+    readsPage:
+      !filters.exclude_domains && (validPageUrl(term) || /^site:[^\s/]+\/\S+$/iu.test(term)),
     body: {
       query,
       max_results: settings['providers.keenable.search.limit'].value as number,
       mode: settings['providers.keenable.search.mode'].value as string,
-      snippet_max_length: settings['providers.keenable.search.snippet_max_length'].value as number,
+      snippet_max_length: snippetMaxLength ?? 1000,
       ...filters,
     },
   };
@@ -249,34 +265,27 @@ export function prepareFetch(
     prompt = options.prompt.trim();
     if (!prompt || [...prompt].length > 2000) invalid('keenablePrompt', '--prompt');
   }
+  const links = integerOption(options.links, '--links', 1, 1000, 'keenableLinks');
+  const images = integerOption(options.images, '--images', 0, 25, 'keenableImages');
   let maxAgeHours: number | undefined;
   if (options.maxAgeHours !== undefined) {
     const raw = options.maxAgeHours.trim();
     const value = /^-?(?:\d+\.?\d*|\.\d+)$/u.test(raw) ? Number(raw) : NaN;
-    if (!Number.isFinite(value) || !(value === -1 || (value >= 0 && value <= 720)))
+    if (value !== -1 && !(value >= 0 && value <= 720))
       invalid('keenableMaxAgeHours', '--max-age-hours');
     maxAgeHours = value;
   }
-  const overrides: Record<string, ResolvedField> = {};
-  if (options.timeout !== undefined)
-    overrides['execution.timeout_seconds'] = {
-      field: fieldAt('execution.timeout_seconds'),
-      value: options.timeout,
-      source: 'cli',
-      problems: [],
-    };
-  const settings = operationConfig(values, env, language, keenableFetch, overrides);
+  const { request } = connection(keenableFetch, options.timeout, values, env, language);
   const content: JsonObject = {
     ...(maxChars !== undefined ? { max_chars: maxChars } : {}),
     ...(prompt !== undefined ? { prompt } : {}),
+    ...(links !== undefined ? { links } : {}),
+    ...(images !== undefined ? { images } : {}),
   };
   return {
-    url: `${(settings['providers.keenable.base_url'].value as string).replace(/\/+$/, '')}/v1/fetch`,
-    apiKey: settings['providers.keenable.api_key'].value as string,
-    secrets: configuredSecrets(values, env),
+    ...request,
+    readsPage: true,
     urls,
-    timeout: settings['execution.timeout_seconds'].value as number,
-    retries: settings['execution.retries'].value as number,
     body: {
       urls,
       ...(Object.keys(content).length ? { content } : {}),
@@ -300,12 +309,11 @@ function noticesData(value: unknown): SearchNotice[] | undefined {
   if (value === undefined || value === null) return undefined;
   if (!Array.isArray(value)) throw responseError();
   const notices = value.map((entry): SearchNotice => {
-    if (
-      !isObject(entry) ||
-      ['code', 'path', 'message'].some((key) => typeof entry[key] !== 'string')
-    )
+    if (!isObject(entry)) throw responseError();
+    const { code, path, message } = entry;
+    if (typeof code !== 'string' || typeof path !== 'string' || typeof message !== 'string')
       throw responseError();
-    return entry as SearchNotice;
+    return { code, path, message };
   });
   return notices.length ? notices : undefined;
 }
@@ -336,213 +344,214 @@ export function searchData(body: unknown): SearchData {
   };
 }
 
+function pageReferences<T>(
+  value: unknown,
+  label: 'text' | 'alt',
+  create: (url: string, caption: string | null) => T,
+): T[] {
+  if (!Array.isArray(value)) throw responseError();
+  return value.map((entry) => {
+    if (!isObject(entry) || typeof entry.url !== 'string' || !entry.url.trim())
+      throw responseError();
+    const caption = entry[label];
+    if (caption !== null && typeof caption !== 'string') throw responseError();
+    return create(entry.url, caption);
+  });
+}
+
 type UrlFailure = {
   url: string;
   code: 'CONTENT_UNAVAILABLE' | 'INVALID_RESPONSE';
   message: string;
-  details?: JsonObject;
+  details?: JsonObject & { retryable?: boolean; retry_after_seconds?: number };
 };
+
+function fetchPage(item: Record<string, unknown>, url: string): FetchPage {
+  if (typeof item.content !== 'string') throw responseError();
+  const page: FetchPage = { url, text: item.content };
+  const title = optionalString(item, 'title');
+  if (title) page.title = title;
+  const published = optionalString(item, 'published_at');
+  if (published) page.published_date = published;
+  const author = optionalString(item, 'author');
+  if (author) page.author = author;
+  if (item.links !== undefined)
+    page.links = pageReferences(item.links, 'text', (url, text) => ({ url, text }));
+  if (item.images !== undefined)
+    page.images = pageReferences(item.images, 'alt', (url, alt) => ({ url, alt }));
+  for (const field of ['truncated', 'stale'] as const) {
+    const value = item[field];
+    if (value === undefined) continue;
+    if (typeof value !== 'boolean') throw responseError();
+    page[field] = value;
+  }
+  const total = item.total_chars;
+  if (total !== undefined) {
+    if (typeof total !== 'number' || !Number.isInteger(total) || total < 0) throw responseError();
+    page.total_chars = total;
+  }
+  return page;
+}
+
+function pageFailure(item: Record<string, unknown>, url: string, language: Language): UrlFailure {
+  const { status, error } = item;
+  if (
+    (status !== 'invalid_url' && status !== 'no_content' && status !== 'failed') ||
+    !isObject(error)
+  )
+    throw responseError();
+  const details: JsonObject = {};
+  if (error.status !== undefined) {
+    if (
+      typeof error.status !== 'number' ||
+      !Number.isInteger(error.status) ||
+      error.status < 100 ||
+      error.status > 599
+    )
+      throw responseError();
+    details.page_status = error.status;
+  }
+  const code = optionalString(error, 'code');
+  if (code) details.upstream_code = code;
+  const message = optionalString(error, 'message') ?? optionalString(error, 'error');
+  if (message) details.upstream_message = message;
+  if (typeof error.retryable === 'boolean') details.retryable = error.retryable;
+  const wait = error.retry_after_seconds;
+  if (typeof wait === 'number' && Number.isInteger(wait) && wait >= 1)
+    details.retry_after_seconds = wait;
+  return {
+    url,
+    code: 'CONTENT_UNAVAILABLE',
+    message: text(language, 'keenableContentUnavailable'),
+    ...(Object.keys(details).length ? { details } : {}),
+  };
+}
+
+function pageError({ url, details, ...cause }: UrlFailure) {
+  return { ...cause, details: { ...details, url } };
+}
+
+function failedBatch(failures: UrlFailure[], language: Language): Outcome<FetchData> {
+  if (failures.length === 1) {
+    return {
+      result: { status: 'error', error: pageError(failures[0]) },
+      exitCode: 4,
+    };
+  }
+  const code = failures[0].code;
+  return {
+    result: {
+      status: 'error',
+      error: {
+        code: failures.every((item) => item.code === code) ? code : 'UPSTREAM_ERROR',
+        message: text(language, 'fetchAllFailed'),
+        details: { failures },
+      },
+    },
+    exitCode: 4,
+  };
+}
 
 export function fetchData(
   body: unknown,
   request: { urls: string[] },
   language: Language,
-): Outcome<FetchData> {
+): AttemptResult<FetchData> {
+  if (!isObject(body) || !Array.isArray(body.results))
+    return { outcome: failure(responseError('keenableInvalidResults'), language), retry: false };
   const results: FetchPage[] = [];
   const failures: UrlFailure[] = [];
   const warnings: string[] = [];
-  let structural = false;
-  if (
-    !isObject(body) ||
-    !Array.isArray(body.results) ||
-    (body.status !== undefined && !['ok', 'partial', 'failed'].includes(String(body.status)))
-  )
-    structural = true;
-  const entries = isObject(body) && Array.isArray(body.results) ? body.results : [];
-  if (entries.length !== request.urls.length) structural = true;
-  for (const [index, requestedUrl] of request.urls.entries()) {
+  const entries = body.results;
+  let okCount = 0;
+  for (const [index, url] of request.urls.entries()) {
     const item = entries[index];
-    if (!isObject(item) || (item.url !== undefined && typeof item.url !== 'string')) {
-      failures.push({
-        url: requestedUrl,
-        code: 'INVALID_RESPONSE',
-        message: text(language, 'keenableInvalidResponse'),
-      });
-      continue;
-    }
-    const url = typeof item.url === 'string' && validPageUrl(item.url) ? item.url : requestedUrl;
-    if (item.status === 'ok') {
-      if (typeof item.content !== 'string') {
-        failures.push({
-          url: requestedUrl,
-          code: 'INVALID_RESPONSE',
-          message: text(language, 'keenableInvalidResponse'),
-        });
+    try {
+      if (item === undefined) throw responseError('keenableMissingResult');
+      if (!isObject(item)) throw responseError();
+      // The batch status counts upstream successes, even if their contents are malformed.
+      if (item.status === 'ok') okCount++;
+      if (!validPageUrl(item.url)) throw responseError();
+      if (item.status !== 'ok') {
+        failures.push(pageFailure(item, url, language));
         continue;
       }
-      let page: FetchPage;
-      try {
-        page = { url, text: item.content };
-        const title = optionalString(item, 'title');
-        if (title) page.title = title;
-        const published = optionalString(item, 'published_at');
-        if (published) page.published_date = published;
-        const author = optionalString(item, 'author');
-        if (author) page.author = author;
-        if (item.truncated !== undefined) {
-          if (typeof item.truncated !== 'boolean') throw responseError();
-          if (item.truncated) page.truncated = true;
-        }
-        if (item.stale !== undefined) {
-          if (typeof item.stale !== 'boolean') throw responseError();
-          if (item.stale) page.stale = true;
-        }
-        if (item.total_chars !== undefined) {
-          if (
-            typeof item.total_chars !== 'number' ||
-            !Number.isInteger(item.total_chars) ||
-            item.total_chars < 0
-          )
-            throw responseError();
-          page.total_chars = item.total_chars;
-        }
-        const pageNotices = noticesData(item.warnings);
-        if (pageNotices)
-          for (const notice of pageNotices)
-            warnings.push(`${url} · [${notice.code}] ${notice.message}`);
-      } catch {
+      const page = fetchPage(item, item.url);
+      const prefix = request.urls.length > 1 ? `${page.url} · ` : '';
+      for (const notice of noticesData(item.warnings) ?? [])
+        warnings.push(`${prefix}[${notice.code}] ${notice.message}`);
+      if (!page.text.trim()) {
         failures.push({
-          url: requestedUrl,
-          code: 'INVALID_RESPONSE',
-          message: text(language, 'keenableInvalidResponse'),
-        });
-        continue;
-      }
-      if (!item.content.trim()) {
-        failures.push({
-          url: requestedUrl,
+          url,
           code: 'CONTENT_UNAVAILABLE',
           message: text(language, 'keenableEmptyContent'),
         });
-      } else {
-        if (page.truncated) warnings.push(`${url} · ${text(language, 'keenableTruncatedWarning')}`);
-        if (page.stale) warnings.push(`${url} · ${text(language, 'keenableStaleWarning')}`);
-        results.push(page);
-      }
-      continue;
-    }
-    if (
-      !['invalid_url', 'no_content', 'failed'].includes(String(item.status)) ||
-      !isObject(item.error)
-    ) {
-      failures.push({
-        url: requestedUrl,
-        code: 'INVALID_RESPONSE',
-        message: text(language, 'keenableInvalidResponse'),
-      });
-      continue;
-    }
-    const upstream = item.error;
-    const details: JsonObject = {};
-    if (upstream.status !== undefined) {
-      if (
-        typeof upstream.status !== 'number' ||
-        !Number.isInteger(upstream.status) ||
-        upstream.status < 100 ||
-        upstream.status > 599
-      ) {
-        failures.push({
-          url: requestedUrl,
-          code: 'INVALID_RESPONSE',
-          message: text(language, 'keenableInvalidResponse'),
-        });
         continue;
       }
-      details.page_status = upstream.status;
+      if (page.truncated) {
+        const total =
+          page.total_chars === undefined
+            ? ''
+            : ` · ${text(language, 'keenableTotalChars')}${colon(language)}${page.total_chars}`;
+        warnings.push(`${prefix}${text(language, 'keenableTruncatedWarning')}${total}`);
+      }
+      if (page.stale) warnings.push(`${prefix}${text(language, 'keenableStaleWarning')}`);
+      results.push(page);
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== 'INVALID_RESPONSE') throw error;
+      failures.push({ url, code: error.code, message: text(language, error.key) });
     }
-    try {
-      const code = optionalString(upstream, 'code');
-      if (code) details.upstream_code = code;
-      const message = optionalString(upstream, 'message');
-      if (message) details.upstream_message = message;
-      if (typeof upstream.retryable === 'boolean') details.retryable = upstream.retryable;
-      if (
-        typeof upstream.retry_after_seconds === 'number' &&
-        Number.isInteger(upstream.retry_after_seconds) &&
-        upstream.retry_after_seconds >= 1
-      )
-        details.retry_after_seconds = upstream.retry_after_seconds;
-    } catch {
-      failures.push({
-        url: requestedUrl,
-        code: 'INVALID_RESPONSE',
-        message: text(language, 'keenableInvalidResponse'),
-      });
-      continue;
-    }
-    failures.push({
-      url: requestedUrl,
-      code: 'CONTENT_UNAVAILABLE',
-      message: text(language, 'keenableContentUnavailable'),
-      ...(Object.keys(details).length ? { details } : {}),
-    });
   }
   const data: FetchData | undefined = results.length
     ? { provider: 'keenable', results, ...(warnings.length ? { warnings } : {}) }
     : undefined;
-  if (structural) {
+  let status = 'partial';
+  if (okCount === entries.length) status = 'ok';
+  else if (okCount === 0) status = 'failed';
+  const countMismatch = entries.length !== request.urls.length;
+  if (countMismatch || body.status !== status) {
     const details: JsonObject = {
       http_status: 200,
-      ...(entries.length !== request.urls.length ? { reason: 'result_count_mismatch' } : {}),
-      ...(failures.length === 1 ? { causes: [failures[0]] } : failures.length ? { failures } : {}),
+      reason: countMismatch ? 'result_count_mismatch' : 'status_result_mismatch',
     };
-    return failure(
-      new AppError('INVALID_RESPONSE', 'keenableInvalidResponse', details),
-      language,
-      data ? success(data) : undefined,
-    );
-  }
-  if (!failures.length && data) return success(data);
-  if (request.urls.length === 1) {
-    const [{ url, details, ...cause }] = failures;
+    if (failures.length) {
+      if (request.urls.length === 1) details.causes = [pageError(failures[0])];
+      else details.failures = failures;
+    }
+    const key = countMismatch ? 'keenableResultCount' : 'keenableStatusMismatch';
     return {
-      result: {
-        status: 'error',
-        ...(data ? { data } : {}),
-        error: { ...cause, details: { ...details, url } },
-      },
-      exitCode: 4,
+      outcome: failure(
+        new AppError('INVALID_RESPONSE', key, details),
+        language,
+        data ? success(data) : undefined,
+      ),
+      retry: false,
     };
   }
-  const errorDetails: JsonObject = {
-    failures: failures.map(({ url, ...item }) => ({ url, ...item })),
-  };
-  if (data && results.length)
+  if (data) {
+    if (!failures.length) return { outcome: success(data), retry: false };
     return {
-      result: {
-        status: 'partial',
-        data,
-        error: {
-          code: 'PARTIAL_FAILURE',
-          message: text(language, 'fetchPartial'),
-          details: errorDetails,
+      outcome: {
+        result: {
+          status: 'partial',
+          data,
+          error: {
+            code: 'PARTIAL_FAILURE',
+            message: text(language, 'fetchPartial'),
+            details: { failures },
+          },
         },
+        exitCode: 6,
       },
-      exitCode: 6,
+      retry: false,
     };
-  return {
-    result: {
-      status: 'error',
-      error: {
-        code: failures.every((item) => item.code === failures[0].code)
-          ? (failures[0].code as 'CONTENT_UNAVAILABLE' | 'INVALID_RESPONSE')
-          : 'UPSTREAM_ERROR',
-        message: text(language, 'fetchAllFailed'),
-        details: errorDetails,
-      },
-    },
-    exitCode: 4,
-  };
+  }
+  // A retry resubmits the entire batch. Honor the longest wait across failed pages.
+  const outcome = failedBatch(failures, language);
+  if (!failures.every(({ details }) => details?.retryable === true))
+    return { outcome, retry: false };
+  const wait = Math.max(...failures.map(({ details }) => details?.retry_after_seconds ?? 0));
+  return { outcome, retry: true, ...(wait ? { retryAfter: String(wait) } : {}) };
 }
 
 export function httpError(
@@ -550,41 +559,26 @@ export function httpError(
   body?: Record<string, unknown>,
 ): { code: AppError['code']; key: MessageKey; retry: boolean } {
   const type = typeof body?.type === 'string' ? body.type : undefined;
-  const code = typeof body?.code === 'string' ? body.code : undefined;
-  if (code === 'private_url_not_allowed')
+  const retry =
+    typeof body?.retryable === 'boolean'
+      ? body.retryable
+      : status === 408 || status === 429 || (status >= 500 && status < 600);
+  if (body?.code === 'private_url_not_allowed')
     return { code: 'INVALID_ARGUMENT', key: 'keenablePrivateUrl', retry: false };
   if (type === 'authentication_error' || (!type && status === 401))
     return { code: 'AUTHENTICATION_ERROR', key: 'keenableAuth', retry: false };
   if (type === 'billing_error' || (!type && status === 402))
     return { code: 'QUOTA_EXCEEDED', key: 'keenableQuota', retry: false };
   if (type === 'target_error')
-    return {
-      code: 'CONTENT_UNAVAILABLE',
-      key: 'keenableContentUnavailable',
-      retry: body?.retryable === true,
-    };
+    return { code: 'CONTENT_UNAVAILABLE', key: 'keenableContentUnavailable', retry };
   if (type === 'permission_error' || (!type && status === 403))
     return { code: 'ACCESS_DENIED', key: 'keenableAccess', retry: false };
   if (type === 'rate_limit_error' || (!type && status === 429))
-    return {
-      code: 'RATE_LIMITED',
-      key: 'keenableRate',
-      retry: body?.retryable !== false && code !== 'public_domain_requires_api_key',
-    };
-  if (type === 'invalid_request_error')
-    return { code: 'INVALID_ARGUMENT', key: 'keenableArgument', retry: false };
-  if (type === 'api_error')
-    return {
-      code: 'UPSTREAM_ERROR',
-      key: 'keenableUpstream',
-      retry: typeof body?.retryable === 'boolean' ? body.retryable : true,
-    };
-  if ([400, 404, 405, 409, 413, 422].includes(status))
-    return { code: 'INVALID_ARGUMENT', key: 'keenableArgument', retry: false };
-  if (status === 408 || status === 504)
-    return { code: 'TIMEOUT', key: 'requestTimeout', retry: body?.retryable !== false };
-  const retry =
-    typeof body?.retryable === 'boolean' ? body.retryable : [500, 502, 503, 529].includes(status);
+    return { code: 'RATE_LIMITED', key: 'keenableRate', retry };
+  if (type === 'api_error') return { code: 'UPSTREAM_ERROR', key: 'keenableUpstream', retry };
+  if (type === 'invalid_request_error' || [400, 404, 405, 409, 413, 422].includes(status))
+    return { code: 'INVALID_ARGUMENT', key: 'keenableArgument', retry };
+  if (status === 408 || status === 504) return { code: 'TIMEOUT', key: 'requestTimeout', retry };
   return { code: 'UPSTREAM_ERROR', key: 'keenableUpstream', retry };
 }
 
@@ -592,10 +586,12 @@ async function requestKeenable<T extends JsonObject>(
   request: SearchRequest,
   context: AttemptContext,
   language: Language,
-  parse: (body: unknown) => Outcome<T>,
+  parse: (body: unknown, safe: (value: string) => string) => AttemptResult<T>,
   transport: typeof fetch,
 ): Promise<AttemptResult<T>> {
   const safe = (value: string) => redactDiagnostics(value, request.secrets) as string;
+  // A fetch may still finish and bill every page after the client loses the response.
+  context.retryAllowed = !request.readsPage;
   try {
     let response: Response;
     let bytes: ArrayBuffer;
@@ -612,12 +608,12 @@ async function requestKeenable<T extends JsonObject>(
         redirect: 'manual',
       });
       context.httpStatus = response.status;
-      context.retryAllowed = response.status === 200 || httpError(response.status).retry;
+      if (!request.readsPage)
+        context.retryAllowed = response.status === 200 || httpError(response.status).retry;
       const id = response.headers.get('x-request-id');
       if (id) context.requestId = safe(id);
       bytes = await response.arrayBuffer();
     } catch (error) {
-      if (context.signal.aborted) throw error;
       const mapped = transportError(error, context, 'keenable', 'keenableNetwork', safe);
       if (!mapped) throw error;
       context.retryAllowed = mapped.retry;
@@ -631,29 +627,26 @@ async function requestKeenable<T extends JsonObject>(
       invalidBody = true;
     }
     const record = isObject(body) ? body : undefined;
-    if (record && typeof record.id === 'string' && record.id) context.responseId = safe(record.id);
-    if (record && typeof record.request_id === 'string' && record.request_id && !context.requestId)
+    if (typeof record?.id === 'string' && record.id) context.responseId = safe(record.id);
+    if (!context.requestId && typeof record?.request_id === 'string' && record.request_id)
       context.requestId = safe(record.request_id);
     if (response.status === 200) {
-      context.retryAllowed = false;
       if (invalidBody) throw responseError();
-      const outcome = parse(body);
-      if (outcome.result.error) {
+      const attempt = parse(body, safe);
+      context.retryAllowed = attempt.retry;
+      const { result } = attempt.outcome;
+      if (result.error) {
         if (context.requestId)
-          outcome.result.error.details = {
-            ...outcome.result.error.details,
-            request_id: context.requestId,
-          };
-        outcome.result.error = redactDiagnostics(
-          outcome.result.error,
-          request.secrets,
-        ) as typeof outcome.result.error;
+          result.error.details = { ...result.error.details, request_id: context.requestId };
+        result.error = redactDiagnostics(result.error, request.secrets) as typeof result.error;
       }
-      return { outcome, retry: false };
+      return attempt;
     }
     if (!record) invalidBody = true;
     const mapped = httpError(response.status, record);
-    context.retryAllowed = mapped.retry;
+    const retry =
+      mapped.retry && (!request.readsPage || response.status < 500 || record?.retryable === true);
+    context.retryAllowed = retry;
     const details: JsonObject = { provider: 'keenable' };
     if (mapped.code === 'CONTENT_UNAVAILABLE') details.page_status = response.status;
     else details.http_status = response.status;
@@ -678,7 +671,7 @@ async function requestKeenable<T extends JsonObject>(
         : undefined);
     return {
       outcome: httpFailure(mapped, details, language, invalidBody),
-      retry: mapped.retry,
+      retry,
       ...(retryAfter !== undefined ? { retryAfter } : {}),
     };
   } catch (error) {
@@ -704,61 +697,37 @@ export function requestSearch(
     request,
     context,
     language,
-    (body) => {
+    (body, safe) => {
       const data = searchData(body);
-      if (data.warnings)
-        data.warnings = redactDiagnostics(data.warnings, request.secrets) as SearchNotice[];
-      if (data.warning) data.warning = safeString(data.warning, request.secrets);
-      return success(data);
+      for (const notice of data.warnings ?? []) {
+        notice.code = safe(notice.code);
+        notice.path = safe(notice.path);
+        notice.message = safe(notice.message);
+      }
+      if (data.warning) data.warning = safe(data.warning);
+      return { outcome: success(data), retry: false };
     },
     transport,
   );
 }
 
-function safeString(value: string, secrets: string[]): string {
-  return redactDiagnostics(value, secrets) as string;
-}
-
-export async function requestFetch(
+export function requestFetch(
   request: FetchRequest,
   context: AttemptContext,
   language: Language,
   transport: typeof fetch = fetch,
 ): Promise<AttemptResult<FetchData>> {
-  const result = await requestKeenable(
+  return requestKeenable(
     request,
     context,
     language,
     (body) => {
-      const outcome = fetchData(body, request, language);
-      if (outcome.result.data?.warnings)
-        outcome.result.data.warnings = redactDiagnostics(
-          outcome.result.data.warnings,
-          request.secrets,
-        ) as string[];
-      return outcome;
+      const attempt = fetchData(body, request, language);
+      const data = attempt.outcome.result.data;
+      if (data?.warnings)
+        data.warnings = redactDiagnostics(data.warnings, request.secrets) as string[];
+      return attempt;
     },
     transport,
   );
-  // Retrying resubmits every URL, so only retry when no page succeeded and every failed page is retryable.
-  const error = result.outcome.result.error;
-  if (context.httpStatus !== 200 || !error || result.outcome.result.data) return result;
-  const failureDetails = Array.isArray(error.details?.failures)
-    ? error.details.failures.filter(isObject).map((item) => item.details)
-    : error.details
-      ? [error.details]
-      : [];
-  const retry =
-    failureDetails.length > 0 &&
-    failureDetails.every((details) => isObject(details) && details.retryable === true);
-  if (!retry) return result;
-  context.retryAllowed = true;
-  const waits = failureDetails
-    .map((details) => (isObject(details) ? details.retry_after_seconds : undefined))
-    .filter((value): value is number => typeof value === 'number');
-  return {
-    ...result,
-    retry: true,
-    ...(waits.length ? { retryAfter: String(Math.max(...waits)) } : {}),
-  };
 }

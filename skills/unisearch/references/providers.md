@@ -8,7 +8,7 @@ These IDs work with `unisearch search QUERY --sources IDS`. The provider-specifi
 |---|---|
 | `model` | Research a question, compare findings, and summarize the evidence with available references. Some models also support searching X posts and threads. |
 | `exa` | Find ranked links and excerpts by meaning. Categories include companies, scholarly publications, news, personal sites, financial reports, and people. |
-| `keenable` | Find ranked web pages with citable snippets and publication dates on Keenable's own index. Supports `pro` or `realtime` modes, site and excluded-domain filters, and publish/index date filters. |
+| `keenable` | Find ranked pages with snippets. Narrow results by domain or path (`--site example.org/docs`), publication date, or indexing date. |
 | `tavily` | Find general, news, or finance sources with snippets or summaries. Supports date and domain filters, language preference, and cache freshness controls. |
 | `firecrawl` | Find passages or summaries from the web, research sites, PDFs, developer resources, or US government publications. The default search country is US. |
 | `jina` | Find web pages, news, or images with links and descriptions. |
@@ -21,7 +21,7 @@ These IDs work with `unisearch search QUERY --sources IDS`. The provider-specifi
 ### Search modes
 
 - Exa's `--search-type auto` balances quality and speed within Exa. `lite` uses indexed content without live page fetching. `deep-lite` and `deep` offer lightweight and more extensive research.
-- Keenable's `--mode pro` favors deeper retrieval and ranking quality; `realtime` favors the fastest response. Pass `--objective` with brief natural-language context to help ranking, and narrow results with `--site`, `--exclude-domains`, `--published-after`/`--published-before` (date, timestamp, or relative offset like `7d`), or `--snippet-max-length`.
+- Keenable's `--mode pro` favors depth and `realtime` favors speed. Use `--no-cards` for citations because generated card links expire after one day.
 - Tavily's `basic` balances relevance and latency. `fast` favors speed and `ultra-fast` returns one summary per URL. These modes cost one credit per search. `advanced` prioritizes relevance and costs two.
 - Firecrawl's `research` finds research pages. For structured paper records, use SciVerse or TinyFish. Combine `research` with `pdf` when useful. Use `developer` or `gov` alone, without page text or filters.
 
@@ -60,7 +60,7 @@ Unified `fetch` and `map` use the configured service order. To use a specific se
 | Task | Command |
 |---|---|
 | Batch page text and optional excerpts | `unisearch exa fetch URL...` |
-| Batch markdown pages or prompt extraction | `unisearch keenable fetch URL...` (1–20 URLs; `--max-chars`, `--prompt`, `--max-age-hours` for cache freshness or `-1` index-only) |
+| Markdown from up to 20 pages, with optional links and image URLs | `unisearch keenable fetch URL...`. Add `--prompt TEXT` to get a model-generated answer per page instead of the page text. |
 | Batch extraction | `unisearch tavily extract URL...` or `unisearch tinyfish fetch URL...` |
 | Markdown from dynamic pages | `unisearch firecrawl scrape URL` |
 | Web pages or remote PDFs | `unisearch jina fetch URL` |

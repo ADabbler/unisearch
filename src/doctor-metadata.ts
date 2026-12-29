@@ -1,4 +1,4 @@
-import { isObject } from './config/fields.js';
+import { isObject, token } from './config/fields.js';
 import { AppError, failure } from './errors.js';
 import type { AttemptContext, AttemptResult } from './execution.js';
 import type { Language } from './i18n/messages.js';
@@ -53,8 +53,8 @@ export function parseMetadata(request: MetadataRequest, value: unknown): JsonObj
     return;
   }
   if (provider === 'keenable') {
-    if (typeof body.user_id !== 'string' || !body.user_id) return invalid(provider, 'user_id');
-    if (typeof body.org_id !== 'string' || !body.org_id) return invalid(provider, 'org_id');
+    if (!token(body.user_id)) return invalid(provider, 'user_id');
+    if (!token(body.org_id)) return invalid(provider, 'org_id');
     return;
   }
   if (provider === 'deepseek') {
@@ -215,7 +215,7 @@ export async function requestMetadata(
         const value = error?.[field];
         if (value === undefined || value === null || value === '') continue;
         if (typeof value !== 'string') invalidBody = true;
-        else details[key] = safe(value);
+        else details[key] ??= safe(value);
       }
       if (!error || invalidBody) details.reason = 'error_body_invalid';
       if (mapped.code === 'TIMEOUT') details.timeout_scope = 'request';

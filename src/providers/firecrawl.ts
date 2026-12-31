@@ -146,7 +146,7 @@ export function prepareSearch(
   language: Language,
 ): SearchRequest {
   if (!query.trim()) throw new AppError('INVALID_ARGUMENT', 'emptyQuery');
-  const filters: JsonObject = {};
+  const filters: JsonObject & { includeDomains?: string[]; excludeDomains?: string[] } = {};
   if (options.categories !== undefined) {
     const categories = options.categories.split(',');
     if (
@@ -156,8 +156,6 @@ export function prepareSearch(
       return invalid('firecrawlCategory', '--categories');
     filters.categories = categories;
   }
-  if (options.includeDomains !== undefined && options.excludeDomains !== undefined)
-    return invalid('firecrawlDomainConflict', '--include-domains/--exclude-domains');
   for (const [key, flag] of [
     ['includeDomains', '--include-domains'],
     ['excludeDomains', '--exclude-domains'],
@@ -176,6 +174,11 @@ export function prepareSearch(
     )
       return invalid('firecrawlDomains', flag);
     filters[key] = domains;
+  }
+  if (filters.includeDomains && filters.excludeDomains) {
+    const excluded = new Set(filters.excludeDomains);
+    if (filters.includeDomains.some((domain) => excluded.has(domain)))
+      return invalid('firecrawlDomainConflict', '--include-domains/--exclude-domains');
   }
   if (options.tbs !== undefined) filters.tbs = nonempty(options.tbs, '--tbs');
   if (options.location !== undefined) filters.location = nonempty(options.location, '--location');

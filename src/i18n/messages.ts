@@ -1100,12 +1100,12 @@ const messages = {
     'Two-letter uppercase country code, e.g. US',
   ],
   firecrawlIncludeDomains: [
-    '仅搜索这些域名，逗号分隔，不含协议或路径；不能与 --exclude-domains 并用',
-    'Search only these comma-separated domains, without protocol or path; cannot combine with --exclude-domains',
+    '仅搜索这些域名，逗号分隔，不含协议或路径',
+    'Search only these comma-separated domains, without protocol or path',
   ],
   firecrawlExcludeDomains: [
-    '排除这些域名，逗号分隔，不含协议或路径；不能与 --include-domains 并用',
-    'Exclude these comma-separated domains, without protocol or path; cannot combine with --include-domains',
+    '排除这些域名，逗号分隔，不含协议或路径。可排除已选域名下的子域名',
+    'Exclude these comma-separated domains, without protocol or path. You can exclude subdomains of included domains.',
   ],
   firecrawlNoMainContentOption: [
     '同时包含页面主体以外的内容',
@@ -1187,8 +1187,8 @@ const messages = {
   ],
   firecrawlDomains: ['域名须为不含协议或路径的主机名', 'Use hostnames without protocol or path'],
   firecrawlDomainConflict: [
-    '限定域名与排除域名不能并用',
-    'Included and excluded domains cannot be combined',
+    '同一域名不能同时包含和排除',
+    'A domain cannot be both included and excluded',
   ],
   firecrawlAuth: ['Firecrawl 拒绝了本次凭证', 'Firecrawl rejected the supplied credentials'],
   firecrawlAccess: ['Firecrawl 拒绝了本次访问', 'Firecrawl denied access to this operation'],

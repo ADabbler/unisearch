@@ -255,20 +255,24 @@ test('Exa notices survive aggregation; relaxed restrictions fail once and unknow
 test('Firecrawl accepts research/pdf and host filters while preserving category and description', () => {
   const prepare = (options: firecrawl.SearchOptions) =>
     firecrawl.prepareSearch('q', options, {}, env, 'en');
-  const { categories, includeDomains } = prepare({
+  const { categories, includeDomains, excludeDomains } = prepare({
     categories: 'research,pdf',
     includeDomains: 'example.org, Docs.Example.org ',
+    excludeDomains: ' Archive.Example.org ',
   }).body;
   assert.deepEqual(categories, ['research', 'pdf']);
   assert.deepEqual(includeDomains, ['example.org', 'docs.example.org']);
-  assert.deepEqual(prepare({ excludeDomains: 'example.org' }).body.excludeDomains, ['example.org']);
+  assert.deepEqual(excludeDomains, ['archive.example.org']);
   for (const options of [
     { categories: 'gov,research' },
     { categories: 'gov', country: 'US' },
     { categories: 'gov', includeDomains: 'example.org' },
     { includeDomains: 'https://example.org' },
     { includeDomains: 'example.org/path' },
-    { includeDomains: 'example.org', excludeDomains: 'other.org' },
+    {
+      includeDomains: 'example.org, Docs.Example.org ',
+      excludeDomains: 'other.org,docs.example.org',
+    },
   ])
     assert.throws(() => prepare(options), { code: 'INVALID_ARGUMENT' });
   const data = firecrawlData(

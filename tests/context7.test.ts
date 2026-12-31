@@ -313,6 +313,7 @@ test('Context7 HTTP CLI supports auth, output, retries and errors without changi
     [202, 'library_not_finalized', 'CONTENT_UNAVAILABLE'],
     [404, 'tag_not_found', 'CONTENT_UNAVAILABLE'],
     [404, 'version_not_found', 'CONTENT_UNAVAILABLE'],
+    [404, 'no_relevant_snippets', 'CONTENT_UNAVAILABLE'],
     [404, 'unknown', 'UPSTREAM_ERROR'],
     [422, 'no_code_found', 'CONTENT_UNAVAILABLE'],
     [422, 'unknown', 'UPSTREAM_ERROR'],

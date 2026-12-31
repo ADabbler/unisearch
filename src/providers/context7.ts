@@ -535,7 +535,13 @@ function httpError(
   };
   const unavailable: Record<number, string[]> = {
     202: ['library_not_finalized'],
-    404: ['library_not_found', 'tag_not_found', 'version_not_found', 'no_snippets_found'],
+    404: [
+      'library_not_found',
+      'tag_not_found',
+      'version_not_found',
+      'no_snippets_found',
+      'no_relevant_snippets',
+    ],
     422: ['library_too_large', 'no_code_found'],
   };
   let mapped = common[status];

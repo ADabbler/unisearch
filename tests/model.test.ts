@@ -9,8 +9,9 @@ import { modelSearch, prepareModel } from '../src/providers/model-config.js';
 import { chatAnswer, responseAnswer, streamAnswer } from '../src/providers/model-response.js';
 import { modelBody, requestModel, searchInstructions } from '../src/providers/model.js';
 import { combinedSearch, prepareCombinedSearch } from '../src/search.js';
-import type { ExecutionClock } from '../src/execution.js';
+import type { AttemptContext, ExecutionClock } from '../src/execution.js';
 import type { JsonObject } from '../src/result.js';
+import { interruptedResponse } from './helpers.js';
 
 const modelEnv: NodeJS.ProcessEnv = {
   UNISEARCH_MODEL_BASE_URL: 'https://fixture.example/prefix/',
@@ -1358,6 +1359,11 @@ test('A retry wait taking too much of the budget switches models, and the latest
   assert.deepEqual(undecided.calls, ['primary', 'primary']);
   assert.deepEqual(undecided.time.waits, [200_000]);
   assert.equal(undecided.outcome.exitCode, 0);
+  const interrupted = await run([], {
+    primary: (step) => (step ? Response.json(response()) : interruptedResponse(503, '7')),
+  });
+  assert.deepEqual(interrupted.time.waits, [7000]);
+  assert.equal(interrupted.outcome.exitCode, 0);
   const mixed = await run([{ id: 'backup' }], {
     primary: (step) => (step ? Response.json({ error: {} }, { status: 500 }) : retry(429, '1')),
     backup: () => Response.json(response()),
@@ -1518,11 +1524,12 @@ test('Responses reports rate limits in HTTP 200 and retries only before text sta
     const error = { code: 'rate_limit_exceeded', message: 'Fixture rate limit' };
     const failed = { status: 'failed', error };
     const hasText = format === 'stream-after-text';
+    const context: AttemptContext = { signal: new AbortController().signal };
     const result = await requestModel(
       request,
       request.candidates[0],
       'prompt',
-      { signal: new AbortController().signal },
+      context,
       'en',
       async () => {
         if (format === 'json') return Response.json(failed, { headers });
@@ -1537,7 +1544,7 @@ test('Responses reports rate limits in HTTP 200 and retries only before text sta
     assert.equal(result.outcome.result.error?.details?.upstream_code, error.code);
     assert.equal(result.outcome.result.data, undefined);
     assert.equal(result.retry, !hasText);
-    assert.equal(result.retryAfter, hasText ? undefined : headers['retry-after']);
+    assert.equal(context.retryAfterHeader, headers['retry-after']);
     assert.equal(result.fallback, hasText ? undefined : 'model');
   }
 });

@@ -3,11 +3,14 @@ import { test } from 'node:test';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { executeRequest, retryAfterSeconds } from '../src/execution.js';
-import type { AttemptResult, ExecutionClock } from '../src/execution.js';
+import type { AttemptContext, AttemptResult, ExecutionClock } from '../src/execution.js';
 import { AppError, failure } from '../src/errors.js';
 import { success } from '../src/result.js';
 import type { JsonObject } from '../src/result.js';
 import { prepareSearch, requestSearch } from '../src/providers/exa.js';
+import * as firecrawl from '../src/providers/firecrawl.js';
+import * as zhipu from '../src/providers/zhipu.js';
+import { interruptedResponse } from './helpers.js';
 
 function controlled() {
   let now = 0;
@@ -151,16 +154,22 @@ test('Retry-After replaces backoff, invalid headers are explicit, and unfit wait
   for (const header of ['5', '60']) {
     const time = controlled();
     const record: JsonObject = {};
-    const outcome = await executeRequest(async () => ({ ...unavailable(), retryAfter: header }), {
-      provider: 'exa',
-      requestLimit: 30,
-      timeout: 5,
-      retries: 2,
-      signal: new AbortController().signal,
-      language: 'en',
-      record,
-      clock: time.clock,
-    });
+    const outcome = await executeRequest(
+      async (context) => {
+        context.retryAfterHeader = header;
+        return { ...unavailable(), retryAfter: '1' };
+      },
+      {
+        provider: 'exa',
+        requestLimit: 30,
+        timeout: 5,
+        retries: 2,
+        signal: new AbortController().signal,
+        language: 'en',
+        record,
+        clock: time.clock,
+      },
+    );
     assert.equal(outcome.result.error?.code, 'UPSTREAM_ERROR');
     assert.equal(outcome.result.error?.details?.reason, 'retry_wait_exceeds_budget');
     assert.equal(outcome.result.error?.details?.retry_after_seconds, Number(header));
@@ -427,6 +436,57 @@ test('Native fetch aborts both pending headers and a stalled body within a fract
     assert.ok(performance.now() - start < 2000);
   }
   assert.equal(calls, 2);
+});
+
+test('Retryable errors in HTTP 200 responses retain Retry-After', async () => {
+  const env = { UNISEARCH_ZHIPU_API_KEY: 'fixture', UNISEARCH_FIRECRAWL_API_KEY: 'fixture' };
+  const search = zhipu.prepare('search', 'q', {}, {}, env, 'en');
+  const scrape = firecrawl.prepareScrape('https://example.org', {}, {}, env, 'en');
+  const reply = (body: JsonObject) => async () =>
+    Response.json(body, { headers: { 'Retry-After': '9' } });
+  const limited = reply({ error: { code: '1302', message: 'limited' } });
+  const timeout = reply({ success: false, code: 'SCRAPE_TIMEOUT', error: 'timeout' });
+  for (const request of [
+    (context: AttemptContext) => zhipu.request(search, context, 'en', limited),
+    (context: AttemptContext) => firecrawl.requestScrape(scrape, context, 'en', timeout),
+  ]) {
+    const context: AttemptContext = { signal: new AbortController().signal };
+    const result = await request(context);
+    assert.equal(result.retry, true);
+    assert.equal(context.retryAfterHeader, '9');
+  }
+});
+
+test('Retry-After still applies when reading the error body fails or times out', async () => {
+  const request = prepareSearch('q', {}, {}, { UNISEARCH_EXA_API_KEY: 'fixture' }, 'en');
+  for (const timedOut of [false, true]) {
+    const time = controlled();
+    const record: JsonObject = {};
+    const transport = async () => {
+      if (timedOut) time.advance(30_000);
+      return interruptedResponse(429, '9');
+    };
+    const result = await executeRequest(
+      (context) => requestSearch(request, context, 'en', transport),
+      {
+        provider: 'exa',
+        requestLimit: 30,
+        timeout: timedOut ? 34 : 4,
+        retries: 1,
+        signal: new AbortController().signal,
+        language: 'en',
+        record,
+        clock: time.clock,
+      },
+    );
+    const error = result.result.error;
+    assert.equal(error?.code, timedOut ? 'TIMEOUT' : 'NETWORK_ERROR');
+    assert.equal(error?.details?.http_status, 429);
+    assert.equal(error?.details?.reason, 'retry_wait_exceeds_budget');
+    assert.equal(error?.details?.retry_after_seconds, 9);
+    assert.deepEqual(time.waits, []);
+    assert.equal((record.attempts as JsonObject[]).length, 1);
+  }
 });
 
 test('A known non-retryable HTTP error cannot become retryable because its body times out', async () => {

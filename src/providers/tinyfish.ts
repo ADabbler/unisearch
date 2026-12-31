@@ -10,7 +10,7 @@ import { domainList, publishedDate } from './exa.js';
 import { validPageUrl } from './firecrawl-response.js';
 import { fetchData, searchData } from './tinyfish-response.js';
 import type { FetchData, SearchData } from './tinyfish-response.js';
-import { configuredSecrets, redactDiagnostics, transportError } from './transport.js';
+import { configuredSecrets, recordHttp, redactDiagnostics, transportError } from './transport.js';
 
 export const requestLimits = { search: 30, fetch: 150 };
 export const operations: OperationDefinition[] = ['search', 'fetch'].map((operation) => ({
@@ -341,7 +341,7 @@ export async function request(
         signal: context.signal,
         redirect: 'manual',
       });
-      context.httpStatus = response.status;
+      recordHttp(context, response);
       context.retryAllowed =
         response.status === 200 || httpError(response.status, input.operation).retry;
       const id = response.headers.get('x-request-id');
@@ -447,7 +447,6 @@ export async function request(
     return {
       outcome: httpFailure(mapped, details, language, invalidBody),
       retry: mapped.retry,
-      retryAfter: response.headers.get('retry-after') ?? undefined,
     };
   } catch (error) {
     if (context.signal.aborted) throw error;

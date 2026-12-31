@@ -10,6 +10,7 @@ import type { JsonObject, PublicError } from '../result.js';
 import { validPageUrl } from './firecrawl-response.js';
 import {
   configuredSecrets,
+  recordHttp,
   redactDiagnostics,
   redactSecrets,
   transportError,
@@ -267,7 +268,7 @@ export async function request<O extends Operation>(
         redirect: 'manual',
         signal: context.signal,
       });
-      context.httpStatus = response.status;
+      recordHttp(context, response, 'all');
       context.retryAllowed = response.status === 200 || httpError(response.status).retry;
       const id = response.headers.get('x-request-id');
       if (id?.trim()) context.requestId = safe(id);
@@ -329,11 +330,7 @@ export async function request<O extends Operation>(
     const outcome = httpFailure(mapped, details, language, !valid);
     if (outcome.result.error.code === 'UPSTREAM_ERROR')
       upstreamSwitchPolicy.set(outcome.result.error, mapped.retry);
-    return {
-      outcome,
-      retry: mapped.retry,
-      retryAfter: response.headers.get('retry-after') ?? undefined,
-    };
+    return { outcome, retry: mapped.retry };
   } catch (error) {
     if (context.signal.aborted) throw error;
     context.retryAllowed = false;

@@ -5,7 +5,7 @@ import type { ResolvedField } from '../config/resolve.js';
 import { AppError, failure, httpFailure } from '../errors.js';
 import type { AttemptContext, AttemptResult } from '../execution.js';
 import type { Language, MessageKey } from '../i18n/messages.js';
-import { configuredSecrets, redactDiagnostics, transportError } from './transport.js';
+import { configuredSecrets, recordHttp, redactDiagnostics, transportError } from './transport.js';
 import { validPageUrl } from './firecrawl-response.js';
 import { contentsData } from './exa-contents.js';
 import type { FetchData } from './exa-contents.js';
@@ -379,7 +379,7 @@ async function requestExa<T extends JsonObject>(
         signal: context.signal,
         redirect: 'manual',
       });
-      context.httpStatus = response.status;
+      recordHttp(context, response);
       context.retryAllowed = response.status === 200 || httpError(response.status).retry;
       const id = response.headers.get('x-request-id');
       if (id) context.requestId = safe(id);
@@ -439,7 +439,6 @@ async function requestExa<T extends JsonObject>(
     return {
       outcome: httpFailure(mapped, details, language, invalidBody),
       retry: mapped.retry,
-      retryAfter: response.headers.get('retry-after') ?? undefined,
     };
   } catch (error) {
     if (context.signal.aborted) throw error;

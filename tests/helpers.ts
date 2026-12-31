@@ -6,6 +6,15 @@ import { parser } from '@lezer/markdown';
 import type { Channels } from '../src/output/index.js';
 import type { ConfigContext } from '../src/config/path.js';
 
+export function interruptedResponse(status: number, retryAfter: string): Response {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.error(Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' }));
+    },
+  });
+  return new Response(body, { status, headers: { 'Retry-After': retryAfter } });
+}
+
 export function markdownNodes(source: string, ...types: string[]): string[] {
   const matches: string[] = [];
   parser.parse(source).iterate({

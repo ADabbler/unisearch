@@ -191,12 +191,6 @@ export async function request(
     context.signal.throwIfAborted();
     const retry = error instanceof McpError && error.retry;
     context.retryAllowed = retry;
-    return {
-      outcome: failure<Data>(error, language),
-      retry,
-      ...(error instanceof McpError && error.retryAfter !== undefined
-        ? { retryAfter: error.retryAfter }
-        : {}),
-    };
+    return { outcome: failure<Data>(error, language), retry };
   }
 }

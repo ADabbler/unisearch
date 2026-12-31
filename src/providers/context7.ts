@@ -7,7 +7,7 @@ import type { Language, MessageKey } from '../i18n/messages.js';
 import { success } from '../result.js';
 import type { JsonObject } from '../result.js';
 import { validPageUrl } from './firecrawl-response.js';
-import { configuredSecrets, redactDiagnostics, transportError } from './transport.js';
+import { configuredSecrets, recordHttp, redactDiagnostics, transportError } from './transport.js';
 
 export type Operation = 'library' | 'docs' | 'search' | 'fetch';
 export const operations: OperationDefinition[] = ['search', 'fetch', 'library', 'docs'].map(
@@ -577,7 +577,7 @@ export async function request(
         redirect: 'manual',
         signal: context.signal,
       });
-      context.httpStatus = response.status;
+      recordHttp(context, response);
       context.retryAllowed =
         response.status === 200 || httpError(response.status, request.operation).retry;
       const id = [
@@ -660,7 +660,6 @@ export async function request(
     return {
       outcome: httpFailure(mapped, details, language, invalidBody),
       retry: mapped.retry,
-      retryAfter: response.headers.get('retry-after') ?? undefined,
     };
   } catch (error) {
     if (context.signal.aborted) throw error;

@@ -11,6 +11,7 @@ import {
 import type { FetchOptions, SearchOptions } from '../src/providers/keenable.js';
 import { renderRetrieval } from '../src/output/retrieval.js';
 import { fixture } from './anysearch-fixture.js';
+import { interruptedResponse } from './helpers.js';
 
 const a = 'https://example.org/a';
 const b = 'https://example.org/b';
@@ -328,21 +329,14 @@ test('Keenable retries a non-JSON 5xx only for searches that do not read a page'
 });
 
 test('Keenable avoids replaying billable reads when a response is interrupted', async () => {
-  const interrupted = (status: number) => async () =>
-    new Response(
-      new ReadableStream({
-        start(controller) {
-          controller.error(Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' }));
-        },
-      }),
-      { status },
-    );
+  const interrupted = (status: number) => async () => interruptedResponse(status, '12');
   const fetched = await requestFetch(prepareBatch([a]), attempt(), 'en', interrupted(200));
   assert.equal(fetched.outcome.result.error?.code, 'NETWORK_ERROR');
   assert.equal(fetched.retry, false);
   for (const [query, status, retry] of [
     ['battery storage', 200, true],
     ['battery storage', 401, false],
+    [a, 429, false],
     [a, 200, false],
   ] as const) {
     const request = prepareSearch(query, {}, {}, env, 'en');

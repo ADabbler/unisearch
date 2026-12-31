@@ -7,6 +7,7 @@ import type { JsonObject, JsonValue, Outcome } from './result.js';
 export interface AttemptContext {
   signal: AbortSignal;
   httpStatus?: number;
+  retryAfterHeader?: string;
   requestId?: string;
   responseId?: string;
   model?: string;
@@ -206,12 +207,10 @@ export async function executeRequest<T extends JsonValue>(
       if (streamStarted || !attempt.retry || attempts.length > options.retries) break;
       check();
       const budget = remaining();
+      const retryAfter = context.retryAfterHeader ?? attempt.retryAfter;
       const seconds =
-        attempt.retryAfter === undefined
-          ? undefined
-          : retryAfterSeconds(attempt.retryAfter, time.wallNow());
-      if (attempt.retryAfter !== undefined && seconds === undefined)
-        entry.retry_after_invalid = true;
+        retryAfter === undefined ? undefined : retryAfterSeconds(retryAfter, time.wallNow());
+      if (retryAfter !== undefined && seconds === undefined) entry.retry_after_invalid = true;
       const wait =
         seconds === undefined
           ? Math.min(2 ** Math.min(attempts.length - 1, 4), 10) * 1000

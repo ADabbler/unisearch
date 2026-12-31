@@ -5,7 +5,7 @@ import { AppError } from '../errors.js';
 import type { AttemptContext } from '../execution.js';
 import type { MessageKey } from '../i18n/messages.js';
 import type { JsonObject, JsonValue } from '../result.js';
-import { redactDiagnostics, redactSecrets, transportError } from './transport.js';
+import { recordHttp, redactDiagnostics, redactSecrets, transportError } from './transport.js';
 
 export const protocolVersions = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
@@ -15,7 +15,6 @@ export class McpError extends AppError {
     key: MessageKey,
     details: JsonObject,
     readonly retry = false,
-    readonly retryAfter?: string,
   ) {
     super(code, key, details);
   }
@@ -100,7 +99,7 @@ async function withSession<T>(
       },
       body: JSON.stringify(payload),
     });
-    context.httpStatus = response.status;
+    recordHttp(context, response);
     const id = response.headers.get('x-request-id');
     if (id?.trim()) context.requestId = safe(id);
     const [code, key, retry] = httpFailure(response.status, !!session);
@@ -123,13 +122,7 @@ async function withSession<T>(
         if (diagnostic.reason === undefined) diagnostic.reason = 'error_body_invalid';
         else diagnostic.error_body_invalid = true;
       }
-      throw new McpError(
-        code,
-        key,
-        diagnostic,
-        retry,
-        response.headers.get('retry-after') ?? undefined,
-      );
+      throw new McpError(code, key, diagnostic, retry);
     }
     if (!responseExpected) {
       if (response.status !== 202) {
@@ -370,9 +363,8 @@ async function withSession<T>(
     context.signal.throwIfAborted();
     if (error instanceof AppError) {
       const clean = { ...details(), ...error.details };
-      if (error instanceof McpError)
-        throw new McpError(error.code, error.key, clean, error.retry, error.retryAfter);
-      throw new McpError(error.code, error.key, clean);
+      const retry = error instanceof McpError && error.retry;
+      throw new McpError(error.code, error.key, clean, retry);
     }
     const mapped = transportError(error, context, 'zhipu-mcp', 'zhipuMcpNetwork', safe);
     if (!mapped) throw error;

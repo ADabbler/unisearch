@@ -9,7 +9,7 @@ import type { JsonObject, PublicError } from '../result.js';
 import { validPageUrl } from './firecrawl-response.js';
 import { parseResponse, readUsage } from './jina-response.js';
 import type { Data, FetchData, SearchData, SearchType } from './jina-response.js';
-import { configuredSecrets, redactDiagnostics, transportError } from './transport.js';
+import { configuredSecrets, recordHttp, redactDiagnostics, transportError } from './transport.js';
 
 export const requestLimit = 60;
 export const operations: OperationDefinition[] = [
@@ -254,7 +254,7 @@ export async function request(
         signal: context.signal,
         redirect: 'manual',
       });
-      context.httpStatus = response.status;
+      recordHttp(context, response);
       context.retryAllowed =
         response.status === 200 || httpError(response.status, input.operation).retry;
       const id = response.headers.get('x-request-id');
@@ -304,7 +304,6 @@ export async function request(
     return {
       outcome: httpFailure(mapped, details, language, invalidBody),
       retry: mapped.retry,
-      retryAfter: response.headers.get('retry-after') ?? undefined,
     };
   } catch (error) {
     if (context.signal.aborted) throw error;

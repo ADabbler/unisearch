@@ -117,6 +117,17 @@ const permanent = new Set([
   'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
 ]);
 
+export function recordHttp(
+  context: AttemptContext,
+  response: Response,
+  retryAfter: 'errors' | 'all' = 'errors',
+): void {
+  context.httpStatus = response.status;
+  // Some providers report retryable errors in a 200 response body or event stream.
+  if (!response.ok || retryAfter === 'all')
+    context.retryAfterHeader = response.headers.get('retry-after') ?? undefined;
+}
+
 export function transportError(
   error: unknown,
   context: AttemptContext,

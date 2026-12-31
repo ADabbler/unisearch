@@ -2,7 +2,7 @@ import { isObject, token } from '../config/fields.js';
 import { AppError, failure } from '../errors.js';
 import type { AttemptContext, AttemptResult } from '../execution.js';
 import type { Language } from '../i18n/messages.js';
-import { redactDiagnostics, transportError } from '../providers/transport.js';
+import { recordHttp, redactDiagnostics, transportError } from '../providers/transport.js';
 import { success } from '../result.js';
 import type { JsonObject, JsonValue } from '../result.js';
 import type { ParameterPlan } from '../routing-parameters.js';
@@ -184,7 +184,7 @@ async function requestClassification<T extends JsonValue>(
       signal: context.signal,
       redirect: 'manual',
     });
-    context.httpStatus = response.status;
+    recordHttp(context, response);
     context.retryAllowed =
       response.ok || [408, 429, 500, 502, 503, 504, 529].includes(response.status);
     const id = response.headers.get('x-request-id');
@@ -224,7 +224,6 @@ async function requestClassification<T extends JsonValue>(
     return {
       outcome: failure(new AppError(code, 'classifierHttp', details), language),
       retry: context.retryAllowed,
-      retryAfter: response.headers.get('retry-after') ?? undefined,
     };
   }
   context.retryAllowed = false;

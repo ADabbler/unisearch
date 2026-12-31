@@ -14,7 +14,7 @@ import {
   streamAnswer,
 } from './model-response.js';
 import type { ModelAnswer } from './model-response.js';
-import { redactError, transportError } from './transport.js';
+import { recordHttp, redactError, transportError } from './transport.js';
 
 export const searchInstructions = `You are a search assistant. Return relevant, source-supported findings.
 
@@ -129,7 +129,6 @@ export async function requestModel(
     return details;
   }
   let streamStarted = false;
-  let retryAfter: string | undefined;
   try {
     const protocol = effectiveProtocol(request, candidate);
     const response = await transport(requestUrl(request, candidate), {
@@ -143,8 +142,7 @@ export async function requestModel(
       },
       body: JSON.stringify(modelBody(request, candidate, instructions)),
     });
-    context.httpStatus = response.status;
-    retryAfter = response.headers.get('retry-after') ?? undefined;
+    recordHttp(context, response, 'all');
     context.retryAllowed = response.status === 200 || httpError(response.status).retry;
     const id = response.headers.get('x-request-id');
     if (id) context.requestId = safe(id);
@@ -189,7 +187,6 @@ export async function requestModel(
       ),
       retry: mapped.retry,
       fallback: mapped.fallback,
-      retryAfter,
     };
   } catch (error) {
     if (context.signal.aborted) throw error;
@@ -206,14 +203,12 @@ export async function requestModel(
         type: details.upstream_type,
         param: details.upstream_param,
       });
-      const retry = !streamStarted && mapped.retry;
       return {
         outcome: failure(
           new AppError(mapped.code, mapped.key, safeDetails(details, mapped.key)),
           language,
         ),
-        retry,
-        retryAfter: retry ? retryAfter : undefined,
+        retry: !streamStarted && mapped.retry,
         ...(streamStarted || !mapped.fallback ? {} : { fallback: mapped.fallback }),
       };
     }

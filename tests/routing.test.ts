@@ -13,7 +13,7 @@ import { prepareCombinedSearch, combinedSearch } from '../src/search.js';
 import { createCli } from '../src/cli/program.js';
 import type { JsonObject } from '../src/result.js';
 import type { ExecutionClock } from '../src/execution.js';
-import { capture, context, temporary } from './helpers.js';
+import { capture, context, interruptedResponse, temporary } from './helpers.js';
 
 function config(enabled = ['exa', 'tavily']): JsonObject {
   return {
@@ -590,7 +590,7 @@ test('Invalid parameter choices fail before searches instead of reverting to def
   }
 });
 
-test('Classification consumes the original deadline and retries reuse the same budget', async () => {
+test('An interrupted classifier response honors Retry-After within the shared search budget', async () => {
   let now = 0;
   const budgets: number[] = [];
   const clock: ExecutionClock = {
@@ -608,7 +608,7 @@ test('Classification consumes the original deadline and retries reuse the same b
   const values = config();
   values.execution = { retries: 1 };
   const result = await combinedSearch(
-    prepareCombinedSearch('q', { timeout: 2 }, values, {}, 'en'),
+    prepareCombinedSearch('q', { timeout: 3 }, values, {}, 'en'),
     signal(),
     'en',
     {},
@@ -616,7 +616,7 @@ test('Classification consumes the original deadline and retries reuse the same b
       clock,
       transport: async () => {
         calls++;
-        if (calls === 1) return Response.json({}, { status: 529, headers: { 'retry-after': '1' } });
+        if (calls === 1) return interruptedResponse(529, '2');
         if (calls === 2) {
           now += 500;
           return Response.json(classified([0.9, 0.1], '1_source'));
@@ -631,7 +631,7 @@ test('Classification consumes the original deadline and retries reuse the same b
     },
   );
   assert.equal(result.result.error?.code, 'TIMEOUT');
-  assert.deepEqual(budgets, [2000, 1000, 500, 300]);
+  assert.deepEqual(budgets, [3000, 1000, 500, 300]);
 });
 
 test('Routing environment fields override files and status reports local classifier readiness', () => {

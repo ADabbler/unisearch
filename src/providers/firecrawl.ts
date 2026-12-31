@@ -9,7 +9,7 @@ import { success } from '../result.js';
 import type { JsonObject, JsonValue } from '../result.js';
 import { mapData, scrapeData, searchData, validPageUrl } from './firecrawl-response.js';
 import type { MapData, ScrapeData, SearchData } from './firecrawl-response.js';
-import { configuredSecrets, redactDiagnostics, transportError } from './transport.js';
+import { configuredSecrets, recordHttp, redactDiagnostics, transportError } from './transport.js';
 
 export const requestLimits = { search: 60, scrape: 90, map: 60 } as const;
 type Operation = keyof typeof requestLimits;
@@ -371,7 +371,7 @@ async function request<T extends JsonValue>(
         signal: context.signal,
         redirect: 'manual',
       });
-      context.httpStatus = response.status;
+      recordHttp(context, response, 'all');
       context.retryAllowed =
         response.status === 200 || classify(response.status, prepared.operation).retry;
       const id = response.headers.get('x-request-id');
@@ -417,7 +417,6 @@ async function request<T extends JsonValue>(
     return {
       outcome: httpFailure(mapped, info, language, invalidBody),
       retry: mapped.retry,
-      retryAfter: response.headers.get('retry-after') ?? undefined,
     };
   } catch (error) {
     if (context.signal.aborted) throw error;

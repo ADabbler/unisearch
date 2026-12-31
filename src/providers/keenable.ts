@@ -9,7 +9,7 @@ import type { Language, MessageKey } from '../i18n/messages.js';
 import { success } from '../result.js';
 import type { JsonObject, Outcome } from '../result.js';
 import { validPageUrl } from './firecrawl-response.js';
-import { configuredSecrets, redactDiagnostics, transportError } from './transport.js';
+import { configuredSecrets, recordHttp, redactDiagnostics, transportError } from './transport.js';
 
 export const keenableRequestLimit = 60;
 
@@ -607,7 +607,7 @@ async function requestKeenable<T extends JsonObject>(
         signal: context.signal,
         redirect: 'manual',
       });
-      context.httpStatus = response.status;
+      recordHttp(context, response);
       if (!request.readsPage)
         context.retryAllowed = response.status === 200 || httpError(response.status).retry;
       const id = response.headers.get('x-request-id');
@@ -664,15 +664,13 @@ async function requestKeenable<T extends JsonObject>(
       else details[target] = safe(value);
     }
     if (context.requestId) details.request_id = context.requestId;
-    const retryAfter =
-      response.headers.get('retry-after') ??
-      (typeof record?.retry_after_seconds === 'number'
-        ? String(record.retry_after_seconds)
-        : undefined);
     return {
       outcome: httpFailure(mapped, details, language, invalidBody),
       retry,
-      ...(retryAfter !== undefined ? { retryAfter } : {}),
+      retryAfter:
+        typeof record?.retry_after_seconds === 'number'
+          ? String(record.retry_after_seconds)
+          : undefined,
     };
   } catch (error) {
     if (context.signal.aborted) throw error;

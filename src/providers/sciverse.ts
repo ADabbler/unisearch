@@ -10,6 +10,7 @@ import { success } from '../result.js';
 import type { JsonObject, JsonValue } from '../result.js';
 import {
   configuredSecrets,
+  recordHttp,
   redactDiagnostics,
   redactSecrets,
   transportError,
@@ -425,7 +426,7 @@ export async function request(
       redirect: 'manual',
       signal: context.signal,
     });
-    context.httpStatus = response.status;
+    recordHttp(context, response);
     const retry = transient.has(response.status);
     context.retryAllowed = response.status === 200 || retry;
     const id = response.headers.get('x-request-id');
@@ -507,12 +508,7 @@ export async function request(
     if (typeof upstreamError?.message === 'string')
       diagnostic.upstream_message = safe(upstreamError.message);
     const error = new AppError(name, key, diagnostic);
-    const after = retry ? response.headers.get('retry-after') : null;
-    return {
-      outcome: failure(error, language),
-      retry,
-      ...(after !== null ? { retryAfter: after } : {}),
-    };
+    return { outcome: failure(error, language), retry };
   } catch (error) {
     if (error instanceof AppError) {
       if (error.code !== 'INVALID_RESPONSE' && error.code !== 'CONTENT_UNAVAILABLE') throw error;

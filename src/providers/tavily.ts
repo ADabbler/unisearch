@@ -10,7 +10,7 @@ import { success } from '../result.js';
 import type { JsonObject, Outcome, PublicError } from '../result.js';
 import { domainList } from './exa.js';
 import { validPageUrl } from './firecrawl-response.js';
-import { configuredSecrets, redactDiagnostics, transportError } from './transport.js';
+import { configuredSecrets, recordHttp, redactDiagnostics, transportError } from './transport.js';
 
 const settings = {
   search: { limit: 'limit', searchDepth: 'search_depth' },
@@ -552,7 +552,7 @@ async function requestJson<T extends JsonObject>(
         signal: context.signal,
         redirect: 'manual',
       });
-      context.httpStatus = response.status;
+      recordHttp(context, response);
       if (response.status !== 200) mapped = httpError(response.status, request.operation);
       context.retryAllowed = mapped?.retry ?? true;
       const id = response.headers.get('x-request-id');
@@ -641,7 +641,6 @@ async function requestJson<T extends JsonObject>(
     return {
       outcome: httpFailure(mapped, details, language, invalidBody),
       retry: mapped.retry,
-      retryAfter: response.headers.get('retry-after') ?? undefined,
     };
   } catch (error) {
     if (context.signal.aborted) throw error;

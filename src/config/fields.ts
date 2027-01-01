@@ -22,9 +22,12 @@ const providerEnvironments = {
 };
 export type Provider = keyof typeof providerEnvironments;
 export const providers = Object.keys(providerEnvironments) as Provider[];
-export const searchProviders = providers.filter(
+export type ServiceId = Provider | 'parallel';
+export const automaticSearchProviders = providers.filter(
   (provider) => provider !== 'ctx7' && provider !== 'sciverse',
 );
+
+export const searchProviders = [...automaticSearchProviders, 'parallel'] as const;
 
 export interface Field {
   path: string;
@@ -49,7 +52,7 @@ export interface Field {
   default?: JsonValue;
   minimum?: number;
   maximum?: number;
-  supported?: readonly Provider[];
+  supported?: readonly ServiceId[];
 }
 
 export const fields: readonly Field[] = [
@@ -307,6 +310,7 @@ export const fields: readonly Field[] = [
     default: 'include',
     invalidMessage: 'firecrawlInvalidSitemap',
   },
+  { path: 'providers.parallel.enabled', kind: 'boolean', default: true },
   ...providers.flatMap((provider) => [
     {
       path: `providers.${provider}.enabled`,
@@ -632,7 +636,7 @@ export function validate(field: Field, value: unknown): Invalid | undefined {
         return { code: 'INVALID_TYPE', message: 'providerArray' };
       if (field.minimum !== undefined && value.length < field.minimum)
         return { code: 'INVALID_VALUE', message: 'emptySearchSources' };
-      if (value.some((item) => !Object.hasOwn(providerEnvironments, item)))
+      if (value.some((item) => item !== 'parallel' && !Object.hasOwn(providerEnvironments, item)))
         return { code: 'UNKNOWN_PROVIDER', message: 'unknownProvider' };
       if (value.some((item) => !field.supported!.includes(item)))
         return { code: 'UNSUPPORTED_OPERATION', message: 'unsupportedProvider' };

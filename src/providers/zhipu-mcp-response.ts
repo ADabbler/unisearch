@@ -4,7 +4,7 @@ import { AppError, failure } from '../errors.js';
 import type { Language } from '../i18n/messages.js';
 import { success } from '../result.js';
 import type { JsonObject, Outcome, PublicError } from '../result.js';
-import { invalid } from './zhipu-mcp-http.js';
+import { invalid } from './mcp-http.js';
 
 export type Operation = 'search' | 'fetch' | 'docs' | 'tree' | 'read-file';
 export type ToolContent = {

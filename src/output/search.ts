@@ -1,9 +1,9 @@
-import { providerName } from '../i18n/providers.js';
+import { providerName, sourceLabel } from '../i18n/providers.js';
 import type { Language } from '../i18n/messages.js';
 import { colon, text } from '../i18n/messages.js';
 import type { CombinedData } from '../search.js';
 import { renderSearch } from './exa.js';
-import { blockField, fenced, inline, link } from './markdown.js';
+import { blockField, fenced, inline, link, rankedResults, highlightField } from './markdown.js';
 import { renderTavilySearch } from './tavily.js';
 import { renderSearch as renderFirecrawlSearch } from './firecrawl.js';
 import { renderJina } from './jina.js';
@@ -39,6 +39,18 @@ function renderSource(
       return renderTinyfish({ provider, ...data }, language, level, !grouped);
     case 'zhipu-mcp':
       return renderMcp({ provider, ...data }, language, 'search', !grouped);
+    case 'parallel': {
+      const entries = rankedResults(data.results, language, level, (item) => {
+        const fields: string[] = [];
+        if (item.publish_date)
+          fields.push(
+            text(language, 'publishedLabel') + colon(language) + inline(item.publish_date),
+          );
+        if (item.excerpts?.length) fields.push(highlightField(language, item.excerpts));
+        return fields;
+      });
+      return grouped ? entries : sourceLabel(provider, language) + '\n\n' + entries;
+    }
     case 'anysearch':
       return renderAnySearch({ provider, ...data }, language, level, !grouped);
     case 'exa':

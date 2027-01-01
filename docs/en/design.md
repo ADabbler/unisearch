@@ -14,6 +14,8 @@ This document explains that behavior and its rationale. See [configuration](conf
 
 Unified `search` determines sources in one of two ways: it uses a fixed list or selects them from the query. The fixed list comes from the `search.providers` configuration or from `--sources` for one call, and an explicit list takes precedence over automatic selection. See [unified search settings](configuration.md#unified-search) for defaults, overrides, and examples.
 
+Parallel is available only in fixed search lists. Automatic selection, service switching and online diagnostics exclude it. Each attempt has up to 30 seconds within the remaining command deadline. Each MCP HTTP response is limited to 2 MiB. If the server issues a session, UniSearch attempts to close it after success, failure or cancellation.
+
 With a fixed list, the command checks each source before sending any requests. The service must be enabled with its required settings complete, and the query must stay within that service's known limits, such as DeepSeek's 10,000-character cap. If any check fails, the command reports an error without sending any search requests.
 
 Once sources are known, UniSearch sends the same query to all of them in parallel and keeps each result set in selection order. Callers can compare what each source found and see which ones failed. When a source fails, the command does not substitute another service for it.

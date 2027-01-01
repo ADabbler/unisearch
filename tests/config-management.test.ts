@@ -146,6 +146,7 @@ test('Configuration sections and providers share display order without reorderin
     'deepseek',
     'sciverse',
   ];
+  const configOrder = [...order, 'parallel'];
   const model = {
     fallback_models: [{ id: 'backup-b' }, { id: 'backup-a' }],
     tools: ['x_search', 'web_search'],
@@ -157,7 +158,7 @@ test('Configuration sections and providers share display order without reorderin
     map: { providers: ['firecrawl', 'tavily'] },
     execution: { retries: 0, timeout_seconds: 8 },
     providers: Object.fromEntries(
-      order
+      configOrder
         .toReversed()
         .map((provider) => [provider, provider === 'model' ? model : { enabled: false }]),
     ),
@@ -175,14 +176,14 @@ test('Configuration sections and providers share display order without reorderin
     assert.equal(result.exit, 0);
     const isProviderSection = args[1] === 'get';
     const { values, value, sources } = result.body.data;
-    assert.deepEqual(Object.keys(isProviderSection ? value : values.providers), order);
+    assert.deepEqual(Object.keys(isProviderSection ? value : values.providers), configOrder);
     const sourceProviders = Object.keys(sources)
       .filter((path) => isProviderSection || path.startsWith('providers.'))
       .map((path) => path.split('.')[isProviderSection ? 0 : 1]);
     const sourceGroups = sourceProviders.filter(
       (provider, index) => provider !== sourceProviders[index - 1],
     );
-    assert.deepEqual(sourceGroups, order);
+    assert.deepEqual(sourceGroups, configOrder);
     if (!isProviderSection)
       assert.deepEqual(Object.keys(values), [
         'providers',
@@ -216,7 +217,7 @@ test('Configuration sections and providers share display order without reorderin
   assert.deepEqual(
     [...help.out.matchAll(/^ {2}([a-z][a-z0-9-]*)\b/gm)]
       .map((match) => match[1])
-      .filter((provider) => order.includes(provider)),
+      .filter((provider) => configOrder.includes(provider)),
     order,
   );
   assert.equal(readFileSync(f.path, 'utf8'), before);
@@ -225,7 +226,7 @@ test('Configuration sections and providers share display order without reorderin
 
   assert.equal((await f.run(['config', 'set', 'execution.retries', '1'])).exit, 0);
   const saved = f.saved();
-  assert.deepEqual(Object.keys(saved.providers), order);
+  assert.deepEqual(Object.keys(saved.providers), configOrder);
   assert.deepEqual(Object.keys(saved), [
     'providers',
     'search',

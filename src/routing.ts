@@ -7,7 +7,8 @@ import { prepareParameters } from './routing-parameters.js';
 import type { ParameterPlan } from './routing-parameters.js';
 import type { SourcePlan } from './search.js';
 
-export type SearchProvider = SourcePlan['provider'];
+type Candidate = Exclude<SourcePlan, { provider: 'parallel' }>;
+export type SearchProvider = Candidate['provider'];
 export interface RoutingPlan {
   query: string;
   candidates: { id: SearchProvider; description: string }[];
@@ -20,7 +21,7 @@ export interface RoutingPlan {
 }
 
 function describe(
-  source: SourcePlan,
+  source: Candidate,
   parameters: ParameterPlan | undefined,
   values: Record<string, unknown>,
   env: NodeJS.ProcessEnv,
@@ -78,12 +79,13 @@ function describe(
 
 export function prepareRouting(
   query: string,
-  sources: SourcePlan[],
+  plans: SourcePlan[],
   maxSources: number,
   values: Record<string, unknown>,
   env: NodeJS.ProcessEnv,
   language: Language,
 ): RoutingPlan | undefined {
+  const sources = plans.filter((source) => source.provider !== 'parallel');
   const parameters = sources.flatMap((source) => {
     const plan = prepareParameters(query, source, values, env, language);
     return plan ? [plan] : [];

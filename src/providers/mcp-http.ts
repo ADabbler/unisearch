@@ -20,6 +20,11 @@ export class McpError extends AppError {
   }
 }
 
+type Endpoint = { url: string; secrets: string[] } & (
+  | { apiKey: string }
+  | { provider: 'parallel' }
+);
+
 export function invalid(field: string, reason?: string): AppError {
   return new AppError('INVALID_RESPONSE', 'zhipuMcpResponse', {
     provider: 'zhipu-mcp',
@@ -57,7 +62,7 @@ function httpFailure(status: number, session: boolean): [AppError['code'], Messa
 }
 
 async function withSession<T>(
-  request: { url: string; apiKey: string; secrets: string[] },
+  request: Endpoint,
   context: AttemptContext,
   transport: typeof fetch,
   run: (
@@ -65,12 +70,21 @@ async function withSession<T>(
     secrets: string[],
   ) => Promise<T>,
 ): Promise<T> {
+  const anonymous = 'provider' in request;
+  const provider = anonymous ? request.provider : 'zhipu-mcp';
+  const upstream = anonymous ? 'parallelUpstream' : 'zhipuMcpUpstream';
+  const network = anonymous ? 'parallelNetwork' : 'zhipuMcpNetwork';
+  const manifest = JSON.parse(readFileSync(findPackageJSON(import.meta.url)!, 'utf8')) as {
+    version: string;
+  };
+  const identity = { name: 'unisearch', version: manifest.version };
+  const userAgent = identity.name + '/' + identity.version;
   let session: string | undefined;
   let version: string | undefined;
   const secrets = [...request.secrets];
   const safe = (value: string) => redactDiagnostics(value, secrets) as string;
   const details = (): JsonObject => ({
-    provider: 'zhipu-mcp',
+    provider,
     operation: context.operation!,
     ...(context.httpStatus === undefined ? {} : { http_status: context.httpStatus }),
     ...(context.requestId ? { request_id: context.requestId } : {}),
@@ -86,12 +100,14 @@ async function withSession<T>(
     delete context.httpStatus;
     delete context.requestId;
     delete context.retryAllowed;
-    const response = await transport(request.url, {
+    let response = await transport(request.url, {
       method: 'POST',
       redirect: 'manual',
       signal: context.signal,
       headers: {
-        Authorization: `Bearer ${request.apiKey}`,
+        ...(anonymous
+          ? { 'User-Agent': userAgent }
+          : { Authorization: 'Bearer ' + request.apiKey }),
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
         ...(session ? { 'Mcp-Session-Id': session } : {}),
@@ -108,6 +124,19 @@ async function withSession<T>(
       const diagnostic = details();
       if (code === 'TIMEOUT') diagnostic.timeout_scope = 'request';
       if (response.status === 404 && session) diagnostic.reason = 'session_expired';
+      if (anonymous) {
+        void response.body?.cancel().catch(() => {});
+        throw new McpError(
+          code,
+          code === 'RATE_LIMITED'
+            ? 'parallelRate'
+            : code === 'TIMEOUT'
+              ? 'requestTimeout'
+              : upstream,
+          diagnostic,
+          retry,
+        );
+      }
       try {
         const body = decode(new Uint8Array(await response.arrayBuffer()));
         if (hasNonfiniteNumber(body)) throw invalid('response', 'nonfinite_error_body');
@@ -116,13 +145,27 @@ async function withSession<T>(
         context.signal.throwIfAborted();
         if (
           !(error instanceof AppError) &&
-          !transportError(error, context, 'zhipu-mcp', 'zhipuMcpNetwork', safe)
+          !transportError(error, context, provider, network, safe)
         )
           throw error;
         if (diagnostic.reason === undefined) diagnostic.reason = 'error_body_invalid';
         else diagnostic.error_body_invalid = true;
       }
       throw new McpError(code, key, diagnostic, retry);
+    }
+    if (anonymous && response.body) {
+      let bytes = 0;
+      const bounded = response.body.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            bytes += chunk.byteLength;
+            if (bytes > 2 * 1024 * 1024) throw invalid('response', 'response_too_large');
+            controller.enqueue(chunk);
+          },
+        }),
+        { signal: context.signal },
+      );
+      response = new Response(bounded, response);
     }
     if (!responseExpected) {
       if (response.status !== 202) {
@@ -145,7 +188,7 @@ async function withSession<T>(
         (value.params !== undefined && !isObject(value.params))
       )
         throw invalid('method');
-      if (!Object.hasOwn(value, 'id')) return undefined;
+      if (anonymous || !Object.hasOwn(value, 'id')) return undefined;
       if (
         typeof value.id !== 'string' &&
         !(typeof value.id === 'number' && Number.isInteger(value.id))
@@ -171,19 +214,22 @@ async function withSession<T>(
       Object.assign(context, phase);
       return undefined;
     }
-    if (value.id !== id) throw invalid('id', 'response_id_mismatch');
+    if (value.id !== id) {
+      if (anonymous) return undefined;
+      throw invalid('id', 'response_id_mismatch');
+    }
     if (Object.hasOwn(value, 'result') === Object.hasOwn(value, 'error'))
       throw invalid('result', 'invalid_rpc_envelope');
     if (Object.hasOwn(value, 'error')) {
       const error = value.error;
       if (!isObject(error) || !Number.isInteger(error.code) || typeof error.message !== 'string')
         throw invalid('error');
-      if (hasNonfiniteNumber(error.data)) throw invalid('error.data');
-      throw new McpError('UPSTREAM_ERROR', 'zhipuMcpUpstream', {
+      if (!anonymous && hasNonfiniteNumber(error.data)) throw invalid('error.data');
+      throw new McpError('UPSTREAM_ERROR', upstream, {
         ...details(),
         upstream_code: error.code as number,
         upstream_message: safe(error.message),
-        ...(error.data === undefined
+        ...(anonymous || error.data === undefined
           ? {}
           : { upstream_data: redactSecrets(error.data as JsonValue, secrets) }),
       });
@@ -263,7 +309,7 @@ async function withSession<T>(
         if (chunk.done) {
           if (buffer || lines.length) throw invalid('response', 'incomplete_sse_event');
           if (resumable)
-            throw new McpError('UPSTREAM_ERROR', 'zhipuMcpUpstream', {
+            throw new McpError('UPSTREAM_ERROR', upstream, {
               ...details(),
               reason: 'stream_resume_required',
             });
@@ -275,9 +321,9 @@ async function withSession<T>(
       if (
         !(error instanceof AppError) &&
         resumable &&
-        transportError(error, context, 'zhipu-mcp', 'zhipuMcpNetwork', safe)
+        transportError(error, context, provider, network, safe)
       )
-        throw new McpError('UPSTREAM_ERROR', 'zhipuMcpUpstream', {
+        throw new McpError('UPSTREAM_ERROR', upstream, {
           ...details(),
           reason: 'stream_resume_required',
         });
@@ -285,12 +331,13 @@ async function withSession<T>(
     } finally {
       // Closing a consumed stream must not replace an already verified RPC result.
       try {
-        await reader.cancel();
+        if (anonymous) void reader.cancel().catch(() => {});
+        else await reader.cancel();
       } catch (error) {
         if (
           complete &&
           !context.signal.aborted &&
-          !transportError(error, context, 'zhipu-mcp', 'zhipuMcpNetwork', safe)
+          !transportError(error, context, provider, network, safe)
         )
           throw error;
       } finally {
@@ -300,9 +347,6 @@ async function withSession<T>(
   }
 
   try {
-    const manifest = JSON.parse(readFileSync(findPackageJSON(import.meta.url)!, 'utf8')) as {
-      version: string;
-    };
     const initialized = await post(
       {
         jsonrpc: '2.0',
@@ -311,7 +355,7 @@ async function withSession<T>(
         params: {
           protocolVersion: protocolVersions[0],
           capabilities: {},
-          clientInfo: { name: 'unisearch', version: manifest.version },
+          clientInfo: identity,
         },
       },
       'initialize',
@@ -335,6 +379,7 @@ async function withSession<T>(
       !protocolVersions.includes(info.protocolVersion)
     )
       throw invalid('result.protocolVersion', 'unsupported_protocol');
+    version = info.protocolVersion;
     if (
       !isObject(info.serverInfo) ||
       typeof info.serverInfo.name !== 'string' ||
@@ -343,7 +388,6 @@ async function withSession<T>(
       throw invalid('result.serverInfo');
     if (!isObject(info.capabilities) || !isObject(info.capabilities.tools))
       throw invalid('result.capabilities.tools');
-    version = info.protocolVersion;
     await post(
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       'notifications/initialized',
@@ -362,11 +406,16 @@ async function withSession<T>(
   } catch (error) {
     context.signal.throwIfAborted();
     if (error instanceof AppError) {
-      const clean = { ...details(), ...error.details };
+      const clean = { ...details(), ...error.details, provider };
       const retry = error instanceof McpError && error.retry;
-      throw new McpError(error.code, error.key, clean, retry);
+      throw new McpError(
+        error.code,
+        anonymous && error.code === 'INVALID_RESPONSE' ? 'parallelResponse' : error.key,
+        clean,
+        retry,
+      );
     }
-    const mapped = transportError(error, context, 'zhipu-mcp', 'zhipuMcpNetwork', safe);
+    const mapped = transportError(error, context, provider, network, safe);
     if (!mapped) throw error;
     throw new McpError(
       mapped.error.code,
@@ -374,11 +423,30 @@ async function withSession<T>(
       { ...details(), ...mapped.error.details },
       mapped.retry,
     );
+  } finally {
+    if (anonymous && session) {
+      // End even a cancelled session without replacing the search result or its failure.
+      try {
+        const response = await transport(request.url, {
+          method: 'DELETE',
+          redirect: 'manual',
+          signal: AbortSignal.timeout(1000),
+          headers: {
+            'User-Agent': userAgent,
+            'Mcp-Session-Id': session,
+            ...(version ? { 'MCP-Protocol-Version': version } : {}),
+          },
+        });
+        void response.body?.cancel().catch(() => {});
+      } catch {
+        // Session termination is best effort.
+      }
+    }
   }
 }
 
 export function callTool(
-  request: { url: string; apiKey: string; tool: string; arguments: JsonObject; secrets: string[] },
+  request: Endpoint & { tool: string; arguments: JsonObject },
   context: AttemptContext,
   transport: typeof fetch,
 ): Promise<{ result: unknown; secrets: string[] }> {

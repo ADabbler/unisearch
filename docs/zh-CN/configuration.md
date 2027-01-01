@@ -27,6 +27,7 @@
   - [智谱 API](#智谱-api)
   - [智谱 MCP](#智谱-mcp)
   - [AnySearch](#anysearch)
+  - [Parallel](#parallel)
   - [TinyFish](#tinyfish)
   - [DeepSeek](#deepseek)
   - [SciVerse](#sciverse)
@@ -121,9 +122,9 @@ UniSearch 读取一个用户配置文件：
 
 ### 统一 search
 
-| 字段               | 类型与取值                                                                                                                                  | 默认值      | 环境变量 |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------- |
-| `search.providers` | 非空来源 ID 数组；支持 `model`、`exa`、`keenable`、`tavily`、`firecrawl`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish`、`deepseek` | `["model"]` | —        |
+| 字段               | 类型与取值                                                                                                                                              | 默认值      | 环境变量 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------- |
+| `search.providers` | 非空来源 ID 数组；支持 `model`、`exa`、`keenable`、`tavily`、`firecrawl`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish`、`deepseek`、`parallel` | `["model"]` | —        |
 
 关闭自动选择时，`unisearch search` 使用此列表。`--sources IDS` 指定本次调用的完整来源列表，优先于配置列表和自动选择；多个 ID 用逗号分隔。
 
@@ -184,7 +185,7 @@ unisearch config set search.routing.enabled true
 | ------------------------ | ------------------------- | ------ | -------- |
 | `providers.<id>.enabled` | `true` 启用，`false` 禁用 | `true` | —        |
 
-`<id>` 为 `model`、`exa`、`keenable`、`tavily`、`firecrawl`、`ctx7`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish`、`deepseek` 或 `sciverse`。
+`<id>` 为 `model`、`exa`、`keenable`、`tavily`、`firecrawl`、`ctx7`、`jina`、`zhipu`、`zhipu-mcp`、`anysearch`、`tinyfish`、`deepseek`、`sciverse` 或 `parallel`。
 
 例如，禁用 Exa：
 
@@ -339,6 +340,22 @@ setup 的 xAI 快捷项会自动填写地址、Responses 协议及 `web_search`�
 | `providers.anysearch.api_key`      | API Key，可选；未提供时联网操作使用匿名访问 | 无                          | `UNISEARCH_ANYSEARCH_API_KEY`  |
 | `providers.anysearch.base_url`     | 连接地址                                    | `https://api.anysearch.com` | `UNISEARCH_ANYSEARCH_BASE_URL` |
 | `providers.anysearch.search.limit` | 整数 `1–10`，通用搜索结果数量上限           | `5`                         | —                              |
+
+### Parallel
+
+仅当 `--sources` 或生效的固定列表 `search.providers` 包含 `parallel` 时，UniSearch 才会将查询及从中提取的关键词发送至 [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart) 的 `web_search` 工具。匿名搜索免费，限流比登录后更严格。请求不携带 API Key 或聊天记录。`User-Agent` 为 `unisearch/<版本>`，供 Parallel 汇总统计客户端使用量，不含用户或安装标识。
+
+`--auto` 和 `doctor` 不会调用 Parallel。请使用普通查询，限定站点和精确短语会在发送前报错。设置 `providers.parallel.enabled` 为 `false` 可阻止调用。
+
+仅本次使用 Parallel，或保存与 AnySearch 一起使用的固定列表：
+
+```sh
+unisearch search "Node.js 发布计划" --sources parallel
+unisearch config set search.providers '["anysearch","parallel"]'
+unisearch search "Node.js 发布计划" --no-auto
+```
+
+保存会替换原列表。要恢复原列表，请重新设置原值。要恢复内置的 `["model"]`，运行 `unisearch config unset search.providers`。
 
 ### TinyFish
 

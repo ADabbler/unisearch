@@ -12,6 +12,7 @@ import * as zhipu from './providers/zhipu.js';
 import type { SearchData as ZhipuData } from './providers/zhipu-response.js';
 import * as zhipuMcp from './providers/zhipu-mcp.js';
 import type { SearchData as JinaData } from './providers/jina-response.js';
+import * as parallel from './providers/parallel.js';
 import * as anysearch from './providers/anysearch.js';
 import * as tinyfish from './providers/tinyfish.js';
 import type { SearchData as TinyfishData } from './providers/tinyfish-response.js';
@@ -23,7 +24,7 @@ import type { ModelAnswer } from './providers/model-response.js';
 import { configuredSecrets, redactDiagnostics as redact } from './providers/transport.js';
 import { success } from './result.js';
 import type { JsonObject, JsonValue, Outcome, PublicError } from './result.js';
-import { assertValid, fieldAt, validate, searchProviders } from './config/fields.js';
+import { assertValid, fieldAt, validate, automaticSearchProviders } from './config/fields.js';
 import { inspectConfig, resolveField } from './config/resolve.js';
 import {
   prepareTavilySearch,
@@ -52,6 +53,7 @@ export type SourcePlan =
   | { provider: 'zhipu'; request: zhipu.Request<'search'> }
   | { provider: 'tinyfish'; request: tinyfish.SearchRequest }
   | { provider: 'zhipu-mcp'; request: zhipuMcp.Request }
+  | { provider: 'parallel'; request: parallel.Request }
   | { provider: 'anysearch'; request: anysearch.Request<'search'> }
   | { provider: 'exa'; request: SearchRequest }
   | { provider: 'keenable'; request: keenable.SearchRequest }
@@ -65,6 +67,7 @@ type SourceData =
   | FirecrawlData
   | TavilySearchData
   | JinaData
+  | parallel.SearchData
   | anysearch.SearchData
   | ZhipuData
   | TinyfishData
@@ -76,6 +79,7 @@ type SearchSource =
   | { provider: 'tinyfish'; data: Omit<TinyfishData, 'provider'> }
   | { provider: 'zhipu-mcp'; data: Omit<zhipuMcp.ToolData, 'provider'> }
   | { provider: 'jina'; data: Omit<JinaData, 'provider'> }
+  | { provider: 'parallel'; data: Omit<parallel.SearchData, 'provider'> }
   | { provider: 'anysearch'; data: Omit<anysearch.SearchData, 'provider'> }
   | { provider: 'tavily'; data: Pick<TavilySearchData, 'results'> }
   | { provider: 'exa'; data: Pick<SearchData, 'results' | 'warnings' | 'notices' | 'output'> }
@@ -120,7 +124,7 @@ export function prepareCombinedSearch(
       ),
       language,
     );
-    if (auto) selected = searchProviders;
+    if (auto) selected = automaticSearchProviders;
     else {
       const setting = inspected.resolved.find((item) => item.field.path === field.path)!;
       assertValid(setting.problems, language);
@@ -173,6 +177,8 @@ export function prepareCombinedSearch(
         };
       case 'jina':
         return { provider, request: jina.prepareSearch(query, { timeout }, values, env, language) };
+      case 'parallel':
+        return { provider, request: parallel.prepare(query, timeout, values, env, language) };
       case 'anysearch':
         return {
           provider,
@@ -277,6 +283,8 @@ export async function combinedSearch(
               return zhipu.request(source.request, context, language, options.transport);
             case 'zhipu-mcp':
               return zhipuMcp.request(source.request, context, language, options.transport);
+            case 'parallel':
+              return parallel.request(source.request, context, language, options.transport);
             case 'anysearch':
               return anysearch.request(source.request, context, language, options.transport);
             case 'tinyfish':
@@ -302,6 +310,7 @@ export async function combinedSearch(
           requestLimit: {
             zhipu: zhipu.requestLimits.search,
             'zhipu-mcp': zhipuMcp.requestLimits.search,
+            parallel: parallel.requestLimit,
             anysearch: anysearch.requestLimit,
             tinyfish: tinyfish.requestLimits.search,
             exa: exaRequestLimit,

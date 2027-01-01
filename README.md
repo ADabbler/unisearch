@@ -58,6 +58,8 @@ Search the web with your current configuration.
 unisearch search 'Node.js 24 LTS release schedule'
 ```
 
+To compare two sources without setting up API keys, run `unisearch search "Node.js 24 LTS" --sources anysearch,parallel`. This sends your query to both AnySearch and [Parallel](docs/en/configuration.md#parallel).
+
 Use `unisearch fetch URL` to read a page and `unisearch map URL` to discover links within a site. `unisearch --help` lists all commands, and the [design overview](docs/en/design.md) explains source selection, failure handling, and exit codes.
 
 ## Connect an agent

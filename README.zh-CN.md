@@ -58,6 +58,8 @@ unisearch setup
 unisearch search 'Node.js 24 LTS release schedule'
 ```
 
+无需配置 API Key 即可对比两个来源。`unisearch search "Node.js 24 LTS" --sources anysearch,parallel` 会将查询分别发送至 AnySearch 和 [Parallel](docs/zh-CN/configuration.md#parallel)。
+
 使用 `unisearch fetch URL` 读取网页，使用 `unisearch map URL` 发现站内链接。全部命令见 `unisearch --help`，选源规则、失败处理和退出码见[设计概览](docs/zh-CN/design.md)。
 
 ## 接入 Agent

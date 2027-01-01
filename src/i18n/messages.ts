@@ -489,8 +489,8 @@ const messages = {
   ],
   searchSummary: ['使用选定来源进行搜索', 'Search using selected sources'],
   sourcesOption: [
-    '本次搜索来源，逗号分隔，跳过自动选择搜索来源；支持已启用的 model、exa、keenable、tavily、firecrawl、jina、zhipu、zhipu-mcp、anysearch、tinyfish、deepseek',
-    'Sources for this call, comma-separated, bypassing automatic search source selection; choose enabled services: model, exa, keenable, tavily, firecrawl, jina, zhipu, zhipu-mcp, anysearch, tinyfish, deepseek',
+    '本次搜索来源，逗号分隔，跳过自动选择搜索来源；支持已启用的 model、exa、keenable、tavily、firecrawl、jina、zhipu、zhipu-mcp、anysearch、tinyfish、deepseek、parallel（匿名发送查询至 Parallel）',
+    'Sources for this call, comma-separated, bypassing automatic search source selection; choose enabled services: model, exa, keenable, tavily, firecrawl, jina, zhipu, zhipu-mcp, anysearch, tinyfish, deepseek, parallel (sends the query anonymously to Parallel)',
   ],
   autoOption: [
     '本次启用自动选择搜索来源',
@@ -1422,6 +1422,19 @@ const messages = {
   zhipuMcpEmptyFile: ['返回的文件内容为空', 'The returned file content is empty'],
   zhipuMcpNoPage: ['智谱 MCP 未返回网页正文', 'Zhipu MCP did not return page text'],
   zhipuMcpNoFile: ['智谱 MCP 未返回文件内容', 'Zhipu MCP did not return file content'],
+  parallelObjective: ['查找与以下主题相关的网页：', 'Find web sources about '],
+  parallelFilters: [
+    'Parallel 不支持限定站点或精确短语，请移除这些条件或选择其他来源',
+    'Remove site filters and quoted phrases or choose a source that supports them instead of Parallel',
+  ],
+  parallelSource: [
+    'Parallel（匿名发送查询至 Parallel）',
+    'Parallel (send the query anonymously to Parallel)',
+  ],
+  parallelResponse: ['Parallel MCP 返回了无效响应', 'Parallel MCP returned an invalid response'],
+  parallelUpstream: ['Parallel MCP 搜索失败', 'Parallel MCP search failed'],
+  parallelRate: ['Parallel 匿名搜索受到限流', 'Anonymous Parallel search was rate limited'],
+  parallelNetwork: ['无法连接 Parallel MCP', 'Could not connect to Parallel MCP'],
   zhipuMcpResponse: ['智谱 MCP 返回了无效响应', 'Zhipu MCP returned an invalid response'],
   zhipuMcpUpstream: ['智谱 MCP 工具调用失败', 'Zhipu MCP tool call failed'],
   zhipuMcpAuth: ['智谱 MCP 认证失败', 'Zhipu MCP authentication failed'],

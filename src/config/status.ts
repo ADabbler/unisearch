@@ -3,13 +3,16 @@ import type { Language } from '../i18n/messages.js';
 import type { JsonObject } from '../result.js';
 import { assertValid, fieldAt, issue, providers, within } from './fields.js';
 import { AppError } from '../errors.js';
-import type { Problem, Provider } from './fields.js';
+import type { Problem, Provider, ServiceId } from './fields.js';
 import { inspectConfig, resolveField } from './resolve.js';
 import type { ResolvedField } from './resolve.js';
 import { inspectClassifier } from './classifier.js';
 
-export interface OperationDefinition {
+export interface OperationDefinition extends OperationSettings {
   provider: Provider;
+}
+interface OperationSettings {
+  provider: ServiceId;
   operation: string;
   required: readonly string[];
   optional?: readonly string[];
@@ -40,7 +43,7 @@ export type StatusData = JsonObject & {
 function requiredSettings(
   values: Record<string, unknown>,
   env: NodeJS.ProcessEnv,
-  definition: OperationDefinition,
+  definition: OperationSettings,
   overrides: Record<string, ResolvedField> = {},
 ) {
   return [
@@ -65,7 +68,7 @@ export function operationConfig(
   values: Record<string, unknown>,
   env: NodeJS.ProcessEnv,
   language: Language,
-  definition: OperationDefinition,
+  definition: OperationSettings,
   overrides: Record<string, ResolvedField> = {},
 ): Record<string, ResolvedField> {
   const required = requiredSettings(values, env, definition, overrides);

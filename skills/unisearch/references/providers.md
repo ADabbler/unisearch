@@ -15,6 +15,7 @@ These IDs work with `unisearch search QUERY --sources IDS`. The provider-specifi
 | `zhipu` | Retrieve linked titles and summaries using the configured platform's search engine. |
 | `zhipu-mcp` | Retrieve web links and summaries through GLM Coding Plan. |
 | `anysearch` | Combine and rerank sources by query intent, or search a specific domain using tags. |
+| `parallel` | Search for links and excerpts only when the user selects Parallel or includes it in a fixed list. Sends the query to Parallel without an API key. Anonymous use is free and rate-limited. |
 | `tinyfish` | Find web pages, news, or papers by location and language. Use `--search-type research_paper` for publication-year filters and metadata such as authors, venue, and citation counts. |
 | `deepseek` | Get multilingual summaries with authority and rerank scores. Supports `site:`, `lang:`, `after:`, and `before:`. The query including filters and the optional `--question` each allow up to 10,000 Unicode code points. |
 

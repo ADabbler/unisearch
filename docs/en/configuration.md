@@ -27,6 +27,7 @@
   - [Zhipu API](#zhipu-api)
   - [Zhipu MCP](#zhipu-mcp)
   - [AnySearch](#anysearch)
+  - [Parallel](#parallel)
   - [TinyFish](#tinyfish)
   - [DeepSeek](#deepseek)
   - [SciVerse](#sciverse)
@@ -121,9 +122,9 @@ Use `--timeout SECONDS` to override the time limit for one call. `--no-fallback`
 
 ### Unified search
 
-| Field              | Type and values                                                                                                                                    | Default     | Environment variable |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------- |
-| `search.providers` | Nonempty array of source IDs: `model`, `exa`, `keenable`, `tavily`, `firecrawl`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, `deepseek` | `["model"]` | —                    |
+| Field              | Type and values                                                                                                                                                | Default     | Environment variable |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------- |
+| `search.providers` | Nonempty array of source IDs: `model`, `exa`, `keenable`, `tavily`, `firecrawl`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, `deepseek`, `parallel` | `["model"]` | —                    |
 
 `unisearch search` uses this list when automatic selection is off. For one call, `--sources IDS` takes precedence over both the configured list and automatic selection; separate multiple IDs with commas.
 
@@ -184,7 +185,7 @@ Unified commands reuse each service's settings. `map --limit` overrides the limi
 | ------------------------ | ----------------------------------------------- | ------- | -------------------- |
 | `providers.<id>.enabled` | `true` enables the service; `false` disables it | `true`  | —                    |
 
-`<id>` is `model`, `exa`, `keenable`, `tavily`, `firecrawl`, `ctx7`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, `deepseek`, or `sciverse`.
+`<id>` is `model`, `exa`, `keenable`, `tavily`, `firecrawl`, `ctx7`, `jina`, `zhipu`, `zhipu-mcp`, `anysearch`, `tinyfish`, `deepseek`, `sciverse`, or `parallel`.
 
 For example, disable Exa:
 
@@ -339,6 +340,22 @@ Default connection URLs: `https://open.bigmodel.cn/api/mcp` for BigModel and `ht
 | `providers.anysearch.api_key`      | API key, optional; omitted keys use anonymous access for online operations | None                        | `UNISEARCH_ANYSEARCH_API_KEY`  |
 | `providers.anysearch.base_url`     | Connection URL                                                             | `https://api.anysearch.com` | `UNISEARCH_ANYSEARCH_BASE_URL` |
 | `providers.anysearch.search.limit` | Integer `1–10`, general search result limit                                | `5`                         | —                              |
+
+### Parallel
+
+UniSearch sends your query and keywords derived from it to [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart) for `web_search` only when `parallel` is in `--sources` or the active fixed `search.providers` list. Anonymous search is free with lower rate limits than authenticated access. Requests omit API keys and chat history. The `unisearch/<version>` User-Agent lets Parallel measure aggregate client usage without user or installation identifiers.
+
+Neither `--auto` nor `doctor` contacts Parallel. Use plain queries. Site filters and quoted phrases fail before dispatch. Set `providers.parallel.enabled` to `false` to block calls.
+
+Use Parallel once or save it alongside AnySearch for repeated comparisons.
+
+```sh
+unisearch search "Node.js release schedule" --sources parallel
+unisearch config set search.providers '["anysearch","parallel"]'
+unisearch search "Node.js release schedule" --no-auto
+```
+
+Saving replaces the previous list. Set the previous value again to restore it, or run `unisearch config unset search.providers` to return to the built-in `["model"]`.
 
 ### TinyFish
 

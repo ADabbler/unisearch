@@ -17,7 +17,7 @@ import * as jina from './providers/jina.js';
 import * as zhipu from './providers/zhipu.js';
 import * as mcp from './providers/zhipu-mcp.js';
 import * as tinyfish from './providers/tinyfish.js';
-import { discoverTool } from './providers/zhipu-mcp-http.js';
+import { discoverTool } from './providers/mcp-http.js';
 import { configuredSecrets, redactDiagnostics } from './providers/transport.js';
 import { requestMetadata } from './doctor-metadata.js';
 

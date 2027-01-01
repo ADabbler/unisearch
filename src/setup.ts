@@ -502,7 +502,10 @@ async function promptSearchSources(draft: SetupDraft, prompts: Prompts): Promise
     text(language, 'setupSelectSearchSources'),
     searchProviders.map((provider) => ({
       value: provider,
-      label: serviceName(provider, language),
+      label:
+        provider === 'parallel'
+          ? text(language, 'parallelSource')
+          : serviceName(provider, language),
     })),
     current.value as string[],
     language,

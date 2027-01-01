@@ -7,7 +7,7 @@ import type { Language } from '../i18n/messages.js';
 import type { JsonObject } from '../result.js';
 import { validPageUrl } from './firecrawl-response.js';
 import { configuredSecrets, redactSecrets } from './transport.js';
-import { callTool, McpError } from './zhipu-mcp-http.js';
+import { callTool, McpError } from './mcp-http.js';
 import { toolResult } from './zhipu-mcp-response.js';
 import type { Data, Operation } from './zhipu-mcp-response.js';
 export type { Data, FetchData, ToolData, ToolContent, Operation } from './zhipu-mcp-response.js';
